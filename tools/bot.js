@@ -17,7 +17,7 @@ window.botDrive = (dt) => {
   if (D < 14) aim = [tgt.x, tgt.z]; const ax = aim[0] - c.x, az = aim[1] - c.z, f = ax * fx + az * fz, l = ax * -fz + az * fx, a = Math.atan2(l, f); I.pad = clamp(a * 1.9, -1, 1);
   // 유턴 구역에서 화살표 신호를 기다렸다가 돈다
   const A0 = locate(c.x, c.z), nd = turnD < 1e8 ? null : 0; if (window.uy !== undefined) { const d = angDiff(window.uy - c.yaw); if (Math.abs(d) < .35) window.uy = undefined; else { I.pad = -1; I.gas = c.v < 3 ? 1 : 0; return; } }
-  let v = Math.min(window.botMax || 13.4, (G.limit || 50) / 3.6 - .6); if (turnD < 24) v = 6.5; if (Math.abs(a) > .5) v = 4.5; v = Math.min(v, Math.sqrt(2 * 4 * Math.max(0, D - 4)));
+  let v = Math.min(window.botMax || 10, (G.limit || 50) / CFG.kmh - .6); if (turnD < 24) v = 6.5; if (Math.abs(a) > .5) v = 4.5; v = Math.min(v, Math.sqrt(2 * 4 * Math.max(0, D - 4)));
   const A = locate(c.x, c.z); if (A && !A.node) { const n = h === 1 || h === 2 ? A.b : A.a, rem = Math.abs((h % 2 ? COLS[n[0]] - c.x : ROWS[n[1]] - c.z)) - RW - 8.5; if (rem > -2) {
     const t = r.turn2 = (() => { let cur = h, d = 0; for (let i = 1; i < P.length; i++) { const dx = P[i][0] - P[i - 1][0], dz = P[i][1] - P[i - 1][1], L = hyp(dx, dz); if (L < 1) continue; const q = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0); if (q !== cur) return [(q - cur + 4) % 4, d]; d += L; } return [0, 1e9]; })();
     const rel = t[1] < rem + 20 ? t[0] : 0, sg = signal(n[0], n[1], h);

@@ -32,8 +32,8 @@ const UNIT = {
 THREE.ShaderChunk.dithering_fragment += `
 #ifndef NOGRADE
   vec3 gC = gl_FragColor.rgb; float gY = dot(gC, vec3(.3, .59, .11));
-  gC = mix(vec3(gY), gC, .8); gC = mix(gC, gC * gC * (3. - 2. * gC), .5);
-  gC *= mix(vec3(.88, 1., .98), vec3(1.07, 1.01, .9), smoothstep(.08, .75, gY)); gl_FragColor.rgb = gC;
+  gC = mix(vec3(gY), gC, 1.12); gC = mix(gC, gC * gC * (3. - 2. * gC), .3);
+  gC *= mix(vec3(.94, .98, 1.08), vec3(1.03, 1.01, .97), smoothstep(.08, .7, gY)); gl_FragColor.rgb = gC;
 #endif`;
 // 이어 붙는 얼룩 무늬. r: 큰 얼룩, g: 잔 알갱이, b: 중간
 function noiseTex() {
@@ -50,7 +50,7 @@ function grit(m) {
     s.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = mat3(modelMatrix) * normal;');
     s.fragmentShader = 'uniform sampler2D gN; varying vec3 vWP; varying vec3 vWN;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       bool gUp = abs(vWN.y) > .6; vec2 gQ = gUp ? vWP.xz : vec2(vWP.x + vWP.z, vWP.y);
-      float gR = .46 + texture2D(gN, gQ * .031).r * .55 + texture2D(gN, gQ * .29).g * .42;
+      float gR = .56 + texture2D(gN, gQ * .031).r * .55 + texture2D(gN, gQ * .29).g * .42;
       if (!gUp) { gR += (texture2D(gN, vec2(gQ.x * .16, gQ.y * .012)).b - .5) * .55; gR *= mix(.6, 1., smoothstep(0., 3.4, vWP.y)); }
       diffuseColor.rgb *= gR;`);
   };
@@ -62,7 +62,7 @@ const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3
 class Builder {
   constructor(raw) { this.raw = raw; this.p = []; this.n = []; this.c = []; this.u = []; }
   // 바랜 듯한 현실적인 색으로 낮춘다. raw면 준 색 그대로.
-  tint(c) { _col.set(c); if (this.raw) return; const h = _col.getHSL({}); _col.setHSL(h.h, h.s * .42, (h.l > .45 ? .45 + (h.l - .45) * .5 : h.l) * .92); }
+  tint(c) { _col.set(c); if (this.raw) return; const h = _col.getHSL({}); _col.setHSL(h.h, h.s * .54, (h.l > .5 ? .5 + (h.l - .5) * .62 : h.l) * .96); }
   get empty() { return !this.p.length; }
   add(geo, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));

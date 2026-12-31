@@ -1,5 +1,5 @@
 // 경찰: 길가 초소와 순찰차가 위반을 보면 따라붙는다. 추격차는 내가 지나온 자취(G.trail)를 그대로 밟는다.
-const COP = { units: [], see: 90, grace: 8, max: 70 };
+const COP = { units: [], see: 90, grace: 14, max: 70 };
 function lightBar(g) { // 지붕 경광등
   const mk = (c, x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.5, .16, .26), new THREE.MeshBasicMaterial({ color: c, defines: { NOGRADE: 1 } })); m.position.set(x, 1.55, .3); g.add(m); return m; };
   const t = COP.glow || (COP.glow = canvasTex(64, 64, x => { const q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.9)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); }));
@@ -63,12 +63,12 @@ function witness(r = COP.see) {
 // force: 목격자가 없어도 신고로 출동. hit: 사람을 친 경우(도주하면 뺑소니)
 function startChase(why, m, pt, o = {}) {
   if (G.over || G.mode !== 'drive') return false;
-  if (G.chase) { const C = G.chase; if (C.why !== why) { C.m += Math.round(m * .5 / 1000) * 1000; C.pt = Math.max(C.pt, pt); C.hit = C.hit || o.hit; toast(`${why} 추가`, 'bad', 'cop'); } return true; }
+  if (G.chase) { const C = G.chase; if (C.why !== why) { C.m += Math.round(m * .5 / 1000) * 1000; C.pt = Math.max(C.pt, pt); C.hit = C.hit || o.hit;  } return true; }
   let w = witness(o.see), i = G.trail.length; if (!w && !o.force) return false; if (w && o.force && hyp(w.x - G.car.x, w.z - G.car.z) > 45) w = null; // 멀리 있으면 뒤쪽 가까운 순찰차가 대신 온다
   if (!w) { i = Math.max(0, G.trail.length - 16); const p = G.trail[i], q = G.trail[i + 1]; if (!p || !q || hyp(p[0] - G.car.x, p[1] - G.car.z) < 18) { G.pendCop = { why, m, pt, o, t: 2.5 }; return true; } w = { x: p[0], z: p[1], yaw: Math.atan2(p[0] - q[0], p[1] - q[1]) }; }
   G.pendCop = null; if (w.post) w.post.away = 90; if (w.car) w.car.x = 1e6;
   G.trail.push([G.car.x, G.car.z]); const u = COP.units[0]; Object.assign(u, { on: true, x: w.x, z: w.z, yaw: w.yaw, v: 0, i: Math.min(i, G.trail.length - 1), done: 0, hold: 4, side: 0, cd: 0 }); COP.units[1].on = false;
-  G.chase = { why, m, pt, hit: o.hit, cam: o.cam, t: 0, stop: 0, lost: 0 }; dirtyRecord('위반'); SFX.siren(); toast(`${why}! 경찰이 따라붙었어요`, 'bad', 'cop'); say('앞의 택시, 길가에 세우세요!', 4, '경찰'); mood(-8); return true;
+  G.chase = { why, m, pt, hit: o.hit, cam: o.cam, t: 0, stop: 0, lost: 0 }; dirtyRecord('위반'); SFX.siren(); mood(-8); return true;
 }
 function endChase() { for (const u of COP.units) u.side = 0; G.chase = null; for (const u of COP.units) u.done = u.on ? 6 : 0; }
 function chaseOff() { if (COP.man) { COP.man.on = false; COP.man.g.visible = false; } G.chase = null; G.pendCop = null; G.trail.length = 0; for (const u of COP.units) { u.on = false; u.g.visible = false; } for (const p of POSTS) p.away = 0; }

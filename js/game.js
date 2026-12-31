@@ -21,7 +21,7 @@ function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); } c
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s || !s.rivals) return null; if (s.cars && s.cars.black) s.lic = 1; return { ...freshState(), ...s }; } catch (e) { return null; } }
 function spec() {
   const c = CARS[G.S.car], u = G.S.up, wet = G.S.weather ? [.72, .88, 1][u.tire] : 1;
-  return { top: c.top * (1 + .12 * u.engine) / 3.6, acc: c.acc * (1 + .12 * u.engine), brake: c.brake * (1 + .15 * u.brake) * (wet + 1) / 2, grip: c.grip * (1 + .13 * u.tire) * wet, comfort: c.comfort, soft: 1 - .3 * u.susp, fare: c.fare, fuel: c.fuel };
+  return { top: c.top * (1 + .12 * u.engine) / CFG.kmh, acc: CFG.accel * c.acc * (1 + .12 * u.engine), brake: c.brake * (1 + .15 * u.brake) * (wet + 1) / 2, grip: c.grip * (1 + .13 * u.tire) * wet, comfort: c.comfort, soft: 1 - .3 * u.susp, fare: c.fare, fuel: c.fuel };
 }
 function pay(n, kind) { G.S.money -= n; if (kind) G.S.today[kind] += n; }
 const clock = () => { const t = Math.floor(G.S.T) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
@@ -32,23 +32,24 @@ const kmText = d => (d * CFG.kmPerUnit).toFixed(1) + 'km';
 
 // ---- 주행 ----
 G.car = { x: 0, z: 0, yaw: 0, v: 0, steer: 0, gas: 0, brk: 0, rev: 0, roll: 0, pitch: 0 };
-function placeCar(stop) { Object.assign(G.car, { x: stop.x, z: stop.z, yaw: yawOf(stop.dir), v: 0, steer: 0, gas: 0, brk: 0, rev: 0 }); G.inNode = null; G.camPrev = null; }
+function placeCar(stop) { Object.assign(G.car, { x: stop.x, z: stop.z, yaw: yawOf(stop.dir), v: 0, steer: 0, yr: 0, gas: 0, brk: 0, rev: 0 }); G.inNode = null; G.camPrev = null; }
 const heading = () => ((Math.round(-G.car.yaw / (Math.PI / 2)) % 4) + 4) % 4;
 function driveCar(dt) {
   const c = G.car, I = G.input, k = spec(), S = G.S;
   let st = I.pad !== null ? I.pad : I.r - I.l;
   if (S.fatigue > 78) st = clamp(st + Math.sin(G.time * .9) * Math.sin(G.time * 2.3) * (S.fatigue - 78) * .012, -1, 1); // 졸음운전
   if (G.shove) st = clamp(st + Math.sin(G.time * 5) * G.shove, -1, 1); // 난동으로 핸들이 흔들림
-  { const back = Math.abs(st) < Math.abs(c.steer) || st * c.steer < 0, r = I.pad === null ? (back ? CFG.unwind : CFG.wind * .6) : back ? CFG.unwind : CFG.wind; c.steer += clamp(st - c.steer, -dt * r, dt * r); } // 빨리 감고, 놓거나 반대로 꺾으면 더 빨리 푼다
+  { const back = Math.abs(st) < Math.abs(c.steer) || st * c.steer < 0, k = (back ? CFG.unwind : CFG.wind) * (I.pad === null ? .55 : 1); c.steer += (st - c.steer) * (1 - Math.exp(-k * dt)); if (Math.abs(st - c.steer) < .004) c.steer = st; } // 끝에 가까울수록 천천히 멈춰 부드럽다
   const gas = I.gas && S.fuel > 0 ? 1 : 0; c.gas += clamp(gas - c.gas, -dt * 6, dt * 3); c.brk += clamp(I.brake - c.brk, -dt * 8, dt * 1.5);
   const rv = I.rev || S.gearR ? -1 : 1; // 기어: 후진이면 엑셀이 뒤로 간다
   if (I.brake && !I.gas) c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - k.brake * (.35 + c.brk * .75) * dt);
   else if (c.gas > 0 && c.v * rv < 0) c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - 9 * dt);
   else if (c.gas > 0) c.v += rv * k.acc * c.gas * (rv < 0 ? .7 * Math.max(0, 1 - Math.abs(c.v) / 5.5) : Math.max(0, 1 - (c.v / k.top) ** 2)) * dt;
-  else c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - (1 + Math.abs(c.v) * .035) * dt);
-  const a = Math.abs(c.v), s = c.steer, sg = Math.sign(s), rate = Math.min(a / 2.7 * Math.tan(.72 * Math.abs(s)), a > .5 ? k.grip * Math.abs(s) / a : 9) * sg * Math.sign(c.v);
-  c.yaw -= rate * dt;
-  if (Math.abs(st) < .06 && a > 2) { const ax = Math.round(c.yaw / (Math.PI / 2)) * Math.PI / 2, d = angDiff(ax - c.yaw); if (Math.abs(d) < .32) c.yaw += d * Math.min(1, dt * 4.5); } // 차선 정렬 보조
+  else c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - (1.3 + Math.abs(c.v) * .06) * dt);
+  const a = Math.abs(c.v), s = c.steer, sg = Math.sign(s), want = Math.min(a / 2.7 * Math.tan(.72 * Math.abs(s)), a > .5 ? k.grip * Math.abs(s) / a : 9) * sg * Math.sign(c.v);
+  const rate = c.yr = (c.yr || 0) + (want - (c.yr || 0)) * (1 - Math.exp(-12 * dt)); c.yaw -= rate * dt; // 꺾임을 부드럽게 잇는다
+  if (Math.abs(st) < .06 && a > 2) { const ax = Math.round(c.yaw / (Math.PI / 2)) * Math.PI / 2, d = angDiff(ax - c.yaw); if (Math.abs(d) < .5) c.yaw += d * Math.min(1, dt * 3.6);
+    const L = G.at; if (L && !L.node && Math.abs(d) < .2 && !S.gearR && !G.chase) { const h = heading(), Q = DIRS[(h + 1) % 4]; if ((h % 2 === 1) === (L.type === 'h')) { const lat = L.type === 'h' ? (c.z - ROWS[L.r]) * Q[1] : (c.x - COLS[L.c]) * Q[0]; if (lat > .6) { const m = clamp((lat > 3.5 ? LANE[1] : LANE[0]) - lat, -.8, .8) * dt * .9; c.x += Q[0] * m; c.z += Q[1] * m; } } } } // 방향과 차로 가운데를 잡아 주는 보조
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw); c.x += fx * c.v * dt; c.z += fz * c.v * dt;
   // 벽과 연석
   const rx = -fz, rz = fx;
@@ -80,7 +81,7 @@ function driveCar(dt) {
   G.roughT -= dt;
 }
 function bump(p, other) {
-  G.shake = Math.min(.6, p * .05); if (G.bumpT > 0) return; buzz(Math.round(clamp(p * 35, 60, 400))); G.bumpT = 1.6; SFX.crash();
+  G.shake = Math.min(.35, p * .035); if (G.bumpT > 0) return; buzz(Math.round(clamp(p * 35, 60, 400))); G.bumpT = 1.6; SFX.crash();
   G.S.hp = Math.max(0, G.S.hp - p * (other ? 1.3 : .9)); mood(-p * 1.8, '꺅! 조심 좀 하세요!');
   if (other && G.car.v > 1.5) { dirtyRecord('사고'); const m = Math.round(clamp(p * 1500, 3000, 30000) * (G.S.up.bbox ? .5 : 1) / 100) * 100; pay(m, 'fines'); toast(`접촉 사고, 합의금 ${won(m)}`, 'bad'); }
   if (G.S.hp <= 0) tow();
@@ -94,7 +95,7 @@ function rideRecord(stars) { // 무사고·무위반 연속 기록과 실기 심
 }
 function fine(m, pt, why) {
   pay(m, 'fines'); G.S.points += pt; (G.S.log = G.S.log || []).unshift({ d: `${G.S.month}/${G.S.day} ${clock()}`, why, m, pt }); G.S.log.length = Math.min(8, G.S.log.length); G.S.obey = 0; dirtyRecord('위반'); impact('fine', `벌금 ${won(m)}`, `${why}${pt ? `, 벌점 ${pt}` : ''}`); SFX.stamp(); flash('red');
-  if (G.S.points >= CFG.suspendPoint / 2 && G.S.points < CFG.suspendPoint) toast(`벌점 ${G.S.points}점. ${CFG.suspendPoint}점이면 면허가 정지돼요`, 'warn', 'pts');
+  if (G.S.points >= CFG.suspendPoint / 2 && G.S.points < CFG.suspendPoint) {}
   if (G.S.points >= CFG.suspendPoint) { G.S.points = 0; lostDay(1, '면허정지', '벌점 40점이 쌓여 면허가 하루 정지됐어요. 단속 카메라가 있는 교차로와 제한속도 표지를 살펴보세요.'); }
 }
 // 신호를 지키고 지나가면 쌓이고, 연속으로 지키면 벌점이 줄어든다
@@ -125,13 +126,13 @@ function rules(dt) {
     } else if (Math.abs(angDiff(c.yaw - yawOf(h))) < .3) G.eg = null;
   }
   if (!L.node) {
-    const lim = limitOf(L.key); if (lim === 30 && G.limit !== 30) { toast('어린이보호구역, 시속 30 이하로 천천히', 'warn', 'zone'); SFX.beep(); } G.limit = lim; const m = L.s - L.len / 2, P = G.camPrev;
+    const lim = limitOf(L.key); if (lim === 30 && G.limit !== 30) { toast('어린이보호구역, 시속 30', 'warn', 'zone'); SFX.beep(); } G.limit = lim; const m = L.s - L.len / 2, P = G.camPrev;
     if (SPEEDCAM.has(L.key)) {
-      if (P && P.k === L.key && P.m * m <= 0 && P.m !== m) { const over = Math.abs(c.v) * 3.6 - G.limit; if (over > 3) { SFX.flash(); flash('cam'); const z = G.limit === 30 ? 2 : 1, [, m1, p1] = CFG.speedTiers.find(t => over <= t[0]); mood(-8, '방금 카메라에 찍혔어요!'); fine(m1 * z, Math.min(40, p1 * z), `${z === 2 ? '보호구역 ' : ''}과속 ${Math.round(Math.abs(c.v) * 3.6)}km/h, 제한 ${G.limit}`); } }
+      if (P && P.k === L.key && P.m * m <= 0 && P.m !== m) { const over = Math.abs(c.v) * CFG.kmh - G.limit; if (over > 3) { SFX.flash(); flash('cam'); const z = G.limit === 30 ? 2 : 1, [, m1, p1] = CFG.speedTiers.find(t => over <= t[0]); mood(-8, '방금 카메라에 찍혔어요!'); fine(m1 * z, Math.min(40, p1 * z), `${z === 2 ? '보호구역 ' : ''}과속 ${Math.round(Math.abs(c.v) * CFG.kmh)}km/h, 제한 ${G.limit}`); } }
       const d = heading(), ahead = L.type === 'h' ? (d === 1 ? -m : m) : (d === 2 ? -m : m);
-      if (S.up.nav >= 2 && ahead > 0 && ahead < 48 && Math.abs(c.v) * 3.6 > G.limit && !(G.beepT > 0)) { G.beepT = 1.2; SFX.beep(); toast(`단속 카메라, 제한속도 ${G.limit}`, 'warn', 'cam'); }
+      if (S.up.nav >= 2 && ahead > 0 && ahead < 48 && Math.abs(c.v) * CFG.kmh > G.limit && !(G.beepT > 0)) { G.beepT = 1.2; SFX.beep(); toast(`단속 카메라, 제한속도 ${G.limit}`, 'warn', 'cam'); }
     }
-    if (Math.abs(c.v) * 3.6 > lim + 20 && !(G.spdT > 0) && !G.chase) { G.spdT = 1; { const t = CFG.speedTiers.find(t => Math.abs(c.v) * 3.6 - lim <= t[0]), z = lim === 30 ? 2 : 1; if (startChase(z === 2 ? '보호구역 과속' : '과속', t[1] * z, Math.min(40, t[2] * z), { see: 60 })) G.spdT = 12; } }
+    if (Math.abs(c.v) * CFG.kmh > lim + 20 && !(G.spdT > 0) && !G.chase) { G.spdT = 1; { const t = CFG.speedTiers.find(t => Math.abs(c.v) * CFG.kmh - lim <= t[0]), z = lim === 30 ? 2 : 1; if (startChase(z === 2 ? '보호구역 과속' : '과속', t[1] * z, Math.min(40, t[2] * z), { see: 60 })) G.spdT = 12; } }
     G.camPrev = { k: L.key, m };
     const o = L.type === 'h' ? c.z - ROWS[L.r] : c.x - COLS[L.c], F = L.type === 'h' ? -Math.sin(c.yaw) : Math.cos(c.yaw);
     if (o * F < -1.2 && c.v > 4 && Math.abs(F) > .8) { if ((G.wrong = (G.wrong || 0) + dt) > 1.3) { G.wrong = -4; startChase('역주행', 20000, 15); toast('역주행 중! 오른쪽 차로로 돌아가세요', 'bad'); SFX.bad(); mood(-5, '기사님, 반대편이에요!'); } } else if (!(G.wrong < 0)) G.wrong = 0; if (G.wrong < 0) G.wrong += dt;
@@ -165,7 +166,7 @@ function updateHail(dt) {
 }
 function startBoard(c, call, disc) {
   freeSprite(c.tag); c.tag = null; unwave(c.g); if (!c.dest) c.dest = pickDest(c.x, c.z);
-  G.job = { ...(call ? G.job : {}), phase: 'board', cust: c, type: c.type, dest: c.dest, disc, t: 0, call }; G.guide = false; clearOffer(); G.input.gas = 0; const hs = HOT.find(h => hyp(h.x - c.x, h.z - c.z) < 70); G.job.hot = !!hs; G.job.surge = G.surge && hs === G.surge.h; toast(`${TYPES[c.type].n} 탑승 중${G.job.surge ? ', 특수 요금 1.5배' : ''}`, 'ok'); hud(true);
+  G.job = { ...(call ? G.job : {}), phase: 'board', cust: c, type: c.type, dest: c.dest, disc, t: 0, call }; G.guide = false; clearOffer(); G.input.gas = 0; const hs = HOT.find(h => hyp(h.x - c.x, h.z - c.z) < 70); G.job.hot = !!hs; G.job.surge = G.surge && hs === G.surge.h; if (G.job.surge) toast('특수 요금 1.5배', 'ok'); hud(true);
 }
 function walkTo(c, x, z, dt, sp = 3.2) { const p = c.g.position, dx = x - p.x, dz = z - p.z, L = hyp(dx, dz); if (L > .1) { const m = Math.min(L, sp * dt); p.x += dx / L * m; p.z += dz / L * m; c.g.rotation.y = Math.atan2(-dx, -dz); c.ph += m * 5; walkAnim(c.g, c.ph); } return L < .25; }
 const doorPos = () => { const c = G.car, r = [Math.cos(c.yaw), -Math.sin(c.yaw)], b = [Math.sin(c.yaw), Math.cos(c.yaw)]; return [c.x + r[0] * 1.35 + b[0] * .9, c.z + r[1] * 1.35 + b[1] * .9]; };
@@ -181,7 +182,7 @@ function updateJob(dt) {
     if (walkTo(cu, x, z, dt) || J.t > 4) {
       SFX.door(); const g = cu.g; G.scene.remove(g); C.inner.add(g); g.position.set(.42, SEATY, 1.28); g.rotation.set(0, 0, 0); g.scale.setScalar(.82); g.userData.legs.forEach(l => l.visible = false);
       const r = findRoute(c.x, c.z, heading(), J.dest), len = r ? r.len : 300;
-      Object.assign(J, { phase: 'ride', t: 0, est: len, run: 0, limit: 32 + len / 6, sat: clamp(76 + spec().comfort * .4 + (G.S.deco.flower ? 3 : 0) + (J.disc ? 4 : 0) + (G.S.fresh > 0 ? 8 : 0) - (G.S.dirty ? 24 : 0), 0, 100), talkAt: Math.random() < .7 ? rand(.25, .5) * len / 8 : -1 }); G.routeT = 0;
+      Object.assign(J, { phase: 'ride', t: 0, est: len, run: 0, limit: 40 + len / 4.4, sat: clamp(76 + spec().comfort * .4 + (G.S.deco.flower ? 3 : 0) + (J.disc ? 4 : 0) + (G.S.fresh > 0 ? 8 : 0) - (G.S.dirty ? 24 : 0), 0, 100), talkAt: Math.random() < .7 ? rand(.25, .5) * len / 8 : -1 }); G.routeT = 0;
       if (G.S.fresh > 0) G.S.fresh--; if (J.type === 'drunk') { J.evAt = Math.random() < .7 ? rand(8, Math.max(12, len / 14)) : 1e9; J.talkAt = -1; }
       say(G.S.dirty ? '윽, 이게 무슨 냄새예요?' : pick(ty.hi)); toast(`${J.dest.n}까지 가주세요`, 'ok'); setBeacon(J.dest);
     }
@@ -234,7 +235,7 @@ function cancelJob() { const J = G.job; if (!J || J.phase !== 'pickup') return; 
 // ---- 콜 ----
 function updateCalls(dt) {
   const S = G.S;
-  if (G.offer) { const o = G.offer; o.t += dt; if (o.rt && o.t > o.rt) { toast(`${o.rival.n}가 콜을 먼저 잡았어요`, 'warn'); o.rival.bonus += 5000; SFX.bad(); clearOffer(); } else if (o.t > o.ttl) clearOffer(); else drawOffer(); return; }
+  if (G.offer) { const o = G.offer; o.t += dt; if (o.rt && o.t > o.rt) { o.rival.bonus += 5000; SFX.bad(); clearOffer(); } else if (o.t > o.ttl) clearOffer(); else drawOffer(); return; }
   if (G.job && !(G.job.phase === 'leave')) return; if ((G.callT -= dt) > 0) return; G.callT = rand(7, 14) * [1, .65, .5][S.up.call] * co().call;
   const near = PLACES.filter(p => { const D = hyp(p.x - G.car.x, p.z - G.car.z); return D > 30 && D < 270; }); if (!near.length) return;
   const from = pick(near), dest = pickDest(from.x, from.z, S.up.call >= 2 && Math.random() < .6), r = findRoute(from.x, from.z, from.dir, dest), to = findRoute(G.car.x, G.car.z, heading(), from); if (!r || !to) return;
@@ -244,7 +245,7 @@ function updateCalls(dt) {
 function acceptOffer() {
   const o = G.offer; if (!o || G.job) return; const p = o.from; clearOffer();
   const c = newCust({ type: o.type, dest: o.dest, x: p.x, z: p.z, px: p.px, pz: p.pz, R: p.R, dir: p.dir, call: true });
-  G.job = { phase: 'pickup', cust: c, type: o.type, dest: o.dest, left: 45 + o.to / 5, t: 0, call: true }; G.guide = false; G.routeT = 0; setBeacon(p); SFX.coin(); toast('콜을 잡았어요!', 'ok'); hud(true);
+  G.job = { phase: 'pickup', cust: c, type: o.type, dest: o.dest, left: 55 + o.to / 3.6, t: 0, call: true }; G.guide = false; G.routeT = 0; setBeacon(p); SFX.coin(); hud(true);
 }
 // ---- 호객 ----
 function nearPed() { if (G.job || Math.abs(G.car.v) > 3 || !crowdHere()) return null; // 인도에 사람이 몰린 곳에서만
@@ -270,7 +271,7 @@ function life(dt) {
   if (S.fuel < 15 && !G.fuelWarn) { G.fuelWarn = true; toast('연료가 부족해요. 주유소로 가세요', 'warn'); } if (S.fuel > 20) G.fuelWarn = false;
   if (G.surge) { if ((G.surge.t -= dt) <= 0) { G.surge = null; } } else if ((G.surgeT = (G.surgeT === undefined ? 35 : G.surgeT) - dt) <= 0) { // 지역 특수
     G.surgeT = rand(70, 120); const hs = HOT.filter(h => hotLevel(h) > .4 && hyp(h.x - G.car.x, h.z - G.car.z) < 700); if (hs.length) { const h = pick(hs); G.surge = { h, t: 90, why: pick(SURGE_WHY[hour() >= 18 || hour() < 5 ? 'night' : 'day']) }; toast(`${h.n} ${G.surge.why}! 잠시 요금 1.5배`, 'warn'); SFX.call(); } }
-  { const h = HOT.find(h => hyp(h.x - G.car.x, h.z - G.car.z) < 55); if (h && G.hotIn !== h && !G.job && hotLevel(h) > .4) toast(`${h.n} 번화가, 서행하면 호객할 수 있어요`, 'ok', 'hot'); G.hotIn = h || null; }
+  { const h = HOT.find(h => hyp(h.x - G.car.x, h.z - G.car.z) < 55); if (h && G.hotIn !== h && !G.job && hotLevel(h) > .4)  G.hotIn = h || null; }
   if (S.money < CFG.bankrupt) return gameOver('파산', '빚이 20만 원을 넘어 더는 택시를 몰 수 없게 됐어요.');
   if (S.T >= 1740) { toast('해가 뜨기 전에 집으로 돌아왔어요', 'warn'); goHome(); }
 }
@@ -339,7 +340,7 @@ function step(dt) { // 게임 논리 한 스텝
 function applySky() {
   const h = G.mode === 'title' ? 17.2 : hour(), k = skyAt(h), wet = G.mode === 'drive' && G.S.weather, gray = new THREE.Color(0x7d8488).multiplyScalar(1 - k.night * .7);
   if (wet) { k.top.lerp(gray, .7); k.hor.lerp(gray, .6); k.sun *= .5; } G.sky.material.uniforms.a.value.copy(k.top); G.sky.material.uniforms.b.value.copy(k.hor); G.sky.material.uniforms.cc.value.copy(k.hor).lerp(new THREE.Color(0xffffff), .25 * (1 - k.night)); G.sky.material.uniforms.w.value = wet ? 1 : .55;
-  G.scene.fog.color.copy(k.hor); G.scene.fog.near = wet ? 25 : 55; const far = G.scene.fog.far = wet ? 300 : G.mode === 'drive' ? 400 : 640; for (const m of W.far) { const b = m.geometry.boundingSphere, o = G.mode === 'title' ? G.cam.position : G.car; m.visible = hyp(b.center.x - o.x, b.center.z - o.z) - b.radius < far; } G.sun.intensity = k.sun; G.amb.intensity = k.amb; G.amb.color.copy(k.hor).lerp(new THREE.Color(k.night > .5 ? 0x9db4d8 : 0xffffff), .75); G.sun.color.set(k.night > .5 ? 0x8fa8d0 : h < 8 || h > 16.5 ? 0xffb066 : 0xffe6c0); W.mount.material.color.set(0x3f4a3c).lerp(k.hor, .72); W.water.material.color.set(0x3b4d50).lerp(k.top, .35); C.head1.intensity = k.night * 2.2; setNight(k.night, G.S.month); G.night = k.night;
+  G.scene.fog.color.copy(k.hor); G.scene.fog.near = wet ? 25 : 55; const far = G.scene.fog.far = wet ? 300 : G.mode === 'drive' ? 400 : 640; for (const m of W.far) { const b = m.geometry.boundingSphere, o = G.mode === 'title' ? G.cam.position : G.car; m.visible = hyp(b.center.x - o.x, b.center.z - o.z) - b.radius < far; } G.sun.intensity = k.sun; G.amb.intensity = k.amb; G.amb.color.copy(k.hor).lerp(new THREE.Color(k.night > .5 ? 0x7795ee : 0xffffff), .8); G.sun.color.set(k.night > .5 ? 0x7f9cf0 : h < 7.5 || h > 16.8 ? 0xffb066 : 0xfff3dc); W.mount.material.color.set(0x3f4a3c).lerp(k.hor, .72); W.water.material.color.set(0x3b4d50).lerp(k.top, .35); C.head1.intensity = k.night * 2.2; setNight(k.night, G.S.month); G.night = k.night;
   if (G.S.view && G.mode === 'drive') G.amb.intensity *= 1 + k.night * .7;
   const a = clamp((h - 6) / 13, 0, 1) * Math.PI; G.sunDir = [Math.cos(a) * 70, 26 + Math.sin(a) * 52, 34]; G.sky.material.uniforms.s.value.set(...G.sunDir).normalize(); G.sky.material.uniforms.sg.value = (1 - k.night) * (wet ? 0 : 1);
 }
@@ -354,8 +355,8 @@ function view(dt) {
       cam.position.set(c.x + bx * 9 + rand(-sh, sh) * 4, H, c.z + bz * 8 + rand(-sh, sh) * 4); cam.lookAt(c.x - bx * 2.5, 0, c.z - bz * 2.5);
     } else { G.cy = undefined; cam.fov = as > 1.25 ? 60 : lerp(84, 60, clamp((as - .5) / .75, 0, 1));
       const e = _v.copy(EYE).applyAxisAngle(_s.set(0, 1, 0), c.yaw); cam.position.set(c.x + e.x + rand(-sh, sh), e.y + bob * .4 + rand(-sh, sh), c.z + e.z); G.look = lerp(G.look || 0, G.chase && G.chase.ar ? .8 : 0, Math.min(1, dt * 4)); cam.rotation.set(-c.pitch * .7 - (as < 1 ? .02 : .045), c.yaw - c.steer * .07 + G.look, -c.roll * .5, 'YXZ'); }
-    C.spin.rotation.z = -c.steer * 3.6; C.head.rotation.x = Math.sin(G.time * 7) * .12 * Math.min(1, v / 5) + c.brk * .2;
-    if (!top && !G.paused) drawNav(dt); const J = G.job; drawMeter(J && J.phase === 'ride' ? J.fare || CFG.baseFare : 0, J && J.phase === 'ride', v * 3.6, G.limit || 50, G.S.gearR || G.input.rev ? 'R' : 'D', G.time);
+    C.spin.rotation.z = -c.steer * 1.1; (G.whl || (G.whl = document.getElementById('whl'))).style.transform = `rotate(${(c.steer * 120).toFixed(1)}deg)`; C.head.rotation.x = Math.sin(G.time * 7) * .12 * Math.min(1, v / 5) + c.brk * .2;
+    if (!top && !G.paused) drawNav(dt); const J = G.job; drawMeter(J && J.phase === 'ride' ? J.fare || CFG.baseFare : 0, J && J.phase === 'ride', v * CFG.kmh, G.limit || 50, G.S.gearR || G.input.rev ? 'R' : 'D', G.time);
   }
   cam.updateProjectionMatrix(); G.sky.position.copy(cam.position); G.sky.material.uniforms.t.value = G.time;
   const sx = G.mode === 'title' ? 60 : c.x - Math.sin(c.yaw) * 25, sz = G.mode === 'title' ? -140 : c.z - Math.cos(c.yaw) * 25; G.sun.position.set(sx + G.sunDir[0], G.sunDir[1], sz + G.sunDir[2]); G.sun.target.position.set(sx, 0, sz);

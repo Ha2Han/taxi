@@ -150,6 +150,13 @@ function buildWorld(scene) {
     const a = i % 8 * 128, b = (i >> 3) * 64, place = i >= SHOP_SIGNS.length, c = place ? ['#1d6b47', '#fff'] : signCols[(i * 5 + (i >> 3)) % 8];
     x.fillStyle = c[0]; x.fillRect(a, b, 128, 64); x.fillStyle = c[1]; x.font = '40px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, a + 64, b + 34, 116);
   }));
+  // 상점 이름 간판: 4칸 x 13줄, 칸마다 4:1
+  const SW4 = 384, SH4 = 96, SR = 13, shopTex = canvasTex(SW4 * 4, SH4 * SR, x => SHOPS.forEach(([n, , cc], i) => {
+    const a = i % 4 * SW4, b = (i >> 2) * SH4, [bg, fg, ln] = SHOP_COL[cc]; x.fillStyle = bg; x.fillRect(a, b, SW4, SH4); x.fillStyle = ln; x.fillRect(a, b + SH4 - 9, SW4, 9); x.fillStyle = fg; x.font = '62px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, a + SW4 / 2, b + 47, SW4 - 36);
+  })); shopTex.anisotropy = 8;
+  const uvShop = i => { const u = i % 4 / 4, v = 1 - (i >> 2) / SR; return [u + .002, v - 1 / SR + .002, u + .248, v - .002]; };
+  // 동네 성격에 맞는 가게를 겹치지 않게 돌아가며 고른다
+  const deck = {}, nextShop = st => { const k = SHOP_MIX[st] || SHOP_MIX.shop; let q = deck[st]; if (!q || !q.length) { q = deck[st] = SHOPS.map((s, i) => i).filter(i => k.includes(SHOPS[i][3])); for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } } return q.pop(); };
   const uvSign = i => { const u = i % 8 / 8, v = 1 - (i >> 3) / 8; return [u + .002, v - .123, u + .123, v - .002]; };
   const M = W.mats = {
     vc: grit(new THREE.MeshLambertMaterial({ vertexColors: true })),
@@ -159,10 +166,11 @@ function buildWorld(scene) {
     leaf: new THREE.MeshLambertMaterial({ vertexColors: true }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     sign: new THREE.MeshLambertMaterial({ map: signTex, vertexColors: true, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0 }),
+    shop: new THREE.MeshLambertMaterial({ map: shopTex, vertexColors: true, emissive: 0xffffff, emissiveMap: shopTex, emissiveIntensity: 0 }),
     f0: facMat[0], f1: facMat[1], f2: facMat[2],
   };
   const chunks = {};
-  const at = (x, z, k = 'vc') => { const id = Math.floor((x + 720) / 180) + ',' + Math.floor((z + 720) / 180), c = chunks[id] || (chunks[id] = {}); return c[k] || (c[k] = new Builder(k === 'glow' || k === 'sign' || k === 'leaf')); };
+  const at = (x, z, k = 'vc') => { const id = Math.floor((x + 720) / 180) + ',' + Math.floor((z + 720) / 180), c = chunks[id] || (chunks[id] = {}); return c[k] || (c[k] = new Builder(k === 'glow' || k === 'sign' || k === 'shop' || k === 'leaf')); };
   const panel = (x, y, z, w, h, d, i) => { // 방향 d를 바라보는 간판
     const n = DIRS[d], a = n[1] * w / 2, b = -n[0] * w / 2;
     at(x, z, 'sign').quad([x - a, y - h / 2, z - b], [x + a, y - h / 2, z + b], [x + a, y + h / 2, z + b], [x - a, y + h / 2, z - b], 0xd8d4c8, uvSign(i));
@@ -257,20 +265,24 @@ function buildWorld(scene) {
   // ---- 건물 ----
   const pastel = [0xf6d9b8, 0xf2b8a0, 0xf7e7b4, 0xcfe3c8, 0xbfdce6, 0xe8c9d6, 0xe9e2d2, 0xe7b98c], glass = [0xd6ecf5, 0xbfd9e6, 0xe4e4ea, 0xcfe0d8];
   const claim = {};
-  const shopFront = (x, z, w, d, dir, h) => {
+  const nameBoard = (x, y, z, w, dir, i) => { // 가게 이름 간판: 뒤판과 글자판
+    const n = DIRS[dir], a = n[1] * w / 2, b = -n[0] * w / 2, h = w / 4; at(x, z).box(n[0] ? .3 : w + .24, h + .24, n[0] ? w + .24 : .3, 0x24282a, x - n[0] * .17, y, z - n[1] * .17);
+    at(x, z, 'shop').quad([x - a, y - h / 2, z - b], [x + a, y - h / 2, z + b], [x + a, y + h / 2, z + b], [x - a, y + h / 2, z - b], 0xffffff, uvShop(i));
+  };
+  const shopFront = (x, z, w, d, dir, h, style) => {
     const n = DIRS[dir], off = (n[0] ? w : d) / 2, L = (n[0] ? d : w), fx = x + n[0] * (off + .06), fz = z + n[1] * (off + .06), b = at(x, z);
     b.box(n[0] ? .3 : L * .86, 2.3, n[0] ? L * .86 : .3, 0x4f6f80, fx, 1.35, fz);
     b.box(n[0] ? 1.3 : L * .9, .25, n[0] ? L * .9 : 1.3, rp([0xe2483d, 0x2f9e5b, 0xffd23f, 0x2f7fc1, 0xff8f6b]), fx + n[0] * .5, 2.75, fz + n[1] * .5);
-    const k = L > 16 ? 2 : 1; for (let i = 0; i < k; i++) { const o = k === 1 ? 0 : (i - .5) * L * .46; panel(fx + n[0] * .2 + (n[0] ? 0 : o), 3.75, fz + n[1] * .2 + (n[0] ? o : 0), Math.min(6, L / k * .8), 1.5, dir, Math.floor(R() * 32)); }
-    if (h > 9) for (let i = 0; i < 2; i++) if (R() < .7) panel(fx + n[0] * 1.1 + (n[0] ? 0 : L * .44), 5.8 + i * 1.8, fz + n[1] * 1.1 + (n[0] ? L * .44 : 0), 2.2, 1.4, (dir + 1) % 4, Math.floor(R() * 32));
+    const k = L > 21 ? 3 : L > 12 ? 2 : 1, ids = []; for (let i = 0; i < k; i++) { const o = (i - (k - 1) / 2) * L * .9 / k, s = nextShop(style); ids.push(s); nameBoard(fx + n[0] * .5 + (n[0] ? 0 : o), 3.85, fz + n[1] * .5 + (n[0] ? o : 0), Math.min(6.2, L * .9 / k - .5), dir, s); if (i) b.box(.34, 2.6, .34, 0x3a3f42, fx + (n[0] ? 0 : o - L * .45 / k), 1.4, fz + (n[0] ? o - L * .45 / k : 0)); }
+    if (h > 9) ids.slice(0, 2).forEach((s, i) => { const t = SHOPS[s][1]; if (t >= 0) panel(fx + n[0] * 1.1 + (n[0] ? 0 : L * .46), 6.1 + i * 1.7, fz + n[1] * 1.1 + (n[0] ? L * .46 : 0), 2.4, 1.4, (dir + 1) % 4, t); }); // 길을 따라가며 보이는 돌출 간판
   };
   const bldg = (style, x, z, w, d, dir) => {
-    if (style === 'hanok') return hanok(w * .72, d * .6, 3.6, x, .1, z);
+    if (style === 'hanok') { hanok(w * .72, d * .6, 3.6, x, .1, z); const n = DIRS[dir], q = (n[0] ? w * .36 : d * .3) + .35; nameBoard(x + n[0] * q, 2.9, z + n[1] * q, 4, dir, nextShop('hanok')); return; }
     const h = style === 'office' ? rr(20, 58) : style === 'shop' ? rr(9, 20) : rr(7, 13), ou = Math.floor(R() * 4) / 4;
     at(x, z, style === 'office' ? 'f1' : style === 'shop' ? 'f0' : 'f2').facade(w, h, d, rp(style === 'office' ? glass : pastel), x, .1, z, ou);
     const b = at(x, z); b.box(w + .5, .7, d + .5, style === 'office' ? 0xaab7bf : 0xe9e0cf, x, h + .35, z); b.box(w - .8, .2, d - .8, style === 'office' ? 0x8b979e : 0x5aa57a, x, h + .75, z);
     if (style !== 'office') b.cyl(1.2, 1.8, rp([0xf2c94c, 0x5b9bd5]), x + rr(-w / 4, w / 4), h + 1.7, z + rr(-d / 4, d / 4)); else b.box(4, 2.4, 4, 0x9aa5ab, x, h + 2, z);
-    if (style !== 'villa' || R() < .5) shopFront(x, z, w, d, dir, h);
+    if (style !== 'villa' || R() < .5) shopFront(x, z, w, d, dir, h, style);
   };
   // 골목 바닥과 소품: 담장, 실외기, 쓰레기봉투, 스쿠터, 보안등
   const alleyDress = (A, c, r, style) => {
@@ -439,7 +451,7 @@ function buildWorld(scene) {
   W.lamps.forEach((l, i) => W.pools.setMatrixAt(i, new THREE.Matrix4().makeTranslation(l[0], .2, l[1]))); W.pools.frustumCulled = false; scene.add(W.pools);
 
   let n = 0;
-  for (const c of Object.values(chunks)) for (const k in c) { if (c[k].empty) continue; const m = new THREE.Mesh(c[k].build(), M[k]); m.matrixAutoUpdate = false; if (k !== 'mark' && k !== 'glow' && k !== 'sign') m.castShadow = true; if (k !== 'glow' && k !== 'sign') m.receiveShadow = true; scene.add(m); (W.far = W.far || []).push(m); n++; }
+  for (const c of Object.values(chunks)) for (const k in c) { if (c[k].empty) continue; const m = new THREE.Mesh(c[k].build(), M[k]); m.matrixAutoUpdate = false; if (k !== 'mark' && k !== 'glow' && k !== 'sign' && k !== 'shop') m.castShadow = true; if (k !== 'glow' && k !== 'sign' && k !== 'shop') m.receiveShadow = true; scene.add(m); (W.far = W.far || []).push(m); n++; }
   W.meshes = n;
 }
 
@@ -449,13 +461,13 @@ function updateLamps() {
 }
 const LEAF = m => m === 3 || m === 4 ? 0xb9929a : m <= 2 || m === 12 ? 0x8a8478 : m >= 9 ? 0x9a6a2c : 0x51663a;
 function setNight(n, month) {
-  for (const k of ['f0', 'f1', 'f2']) W.mats[k].emissiveIntensity = n * .85;
-  W.mats.sign.emissiveIntensity = n * .8; W.pools.material.opacity = n * .6; W.pools.visible = n > .02; W.fountain.visible = n > .3;
+  for (const k of ['f0', 'f1', 'f2']) W.mats[k].emissiveIntensity = n * 1.05;
+  W.mats.sign.emissiveIntensity = W.mats.shop.emissiveIntensity = n * .95; W.pools.material.opacity = n * .8; W.pools.visible = n > .02; W.fountain.visible = n > .3;
   W.mats.leaf.color.set(LEAF(month));
 }
 const SKY = [ // 시각, 하늘 위, 지평선, 햇빛, 주변광
-  [0, 0x05080f, 0x131a24, .12, .5], [5, 0x0e1624, 0x3a3a44, .15, .5], [6.6, 0x56697a, 0xb99a78, .6, .62], [9, 0x64809a, 0xb9bcb2, .95, .66], [16, 0x64809a, 0xc0bcaa, .95, .66],
-  [18, 0x5a5f70, 0xc08a58, .75, .56], [19.3, 0x1a2230, 0x5a4a48, .2, .5], [20.5, 0x080c15, 0x1a212c, .12, .5], [24, 0x05080f, 0x131a24, .12, .5]];
+  [0, 0x060b26, 0x16225a, .16, .5], [5, 0x0c1638, 0x34406e, .18, .5], [6.3, 0x5f86bd, 0xffc39a, .7, .66], [8, 0x3f8bdc, 0xcfe6f6, .96, .7], [16, 0x3f8bdc, 0xd8e8f0, .96, .7],
+  [17.6, 0x5a78b8, 0xffb070, .85, .66], [18.6, 0x3a3f7c, 0xe0785a, .42, .54], [19.4, 0x0d1540, 0x2a3474, .18, .5], [21, 0x060b26, 0x16225a, .16, .5], [24, 0x060b26, 0x16225a, .16, .5]];
 function skyAt(h) {
   let i = 0; while (i < SKY.length - 2 && h >= SKY[i + 1][0]) i++;
   const a = SKY[i], b = SKY[i + 1], t = clamp((h - a[0]) / (b[0] - a[0]), 0, 1), mix = k => new THREE.Color(a[k]).lerp(new THREE.Color(b[k]), t);

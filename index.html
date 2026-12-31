@@ -26,10 +26,9 @@
 
 <main id="hud" hidden>
   <div id="stat">
-    <p id="date"></p><p id="money"></p><p id="goal"></p>
-    <div class="bar">피로<span><i id="bf"></i></span></div>
-    <div class="bar">연료<span><i id="bg"></i></span></div>
-    <div class="bar">차량<span><i id="bh"></i></span></div><p id="dirty" hidden>뒷좌석 오염</p>
+    <p id="money"></p><p id="date"></p>
+    <div id="gg"><div class="bar">피로<span><i id="bf"></i></span></div><div class="bar">연료<span><i id="bg"></i></span></div><div class="bar">차량<span><i id="bh"></i></span></div></div>
+    <p id="goal" hidden></p><p id="dirty" hidden>뒷좌석 오염</p>
   </div>
   <div id="mid">
     <div id="job" hidden>
@@ -38,14 +37,14 @@
       <span id="jl"></span>
     </div>
     <div id="warn" hidden><b id="wt"></b><span><i id="wb"></i></span></div>
-    <div id="toasts" aria-live="polite"></div>
     <div id="call" hidden></div>
     <div id="receipt" hidden></div>
+    <div id="toasts" aria-live="polite"></div>
   </div>
   <div id="rear" hidden>후방</div>
   <div id="right">
     <canvas id="mini" class="drv" width="200" height="200" role="button" aria-label="지도 열기"></canvas>
-    <div class="rr"><span id="rank" class="drv"></span><button id="menu">메뉴</button></div>
+    <div class="rr"><button id="menu">메뉴</button></div>
     <span id="pts" class="drv" hidden></span>
   </div>
   <div id="low">
@@ -53,12 +52,12 @@
     <div id="choice" hidden></div>
     <button id="go" hidden></button>
     <button id="tout" hidden>호객하기</button>
-    <div id="sgl" hidden><i></i><i></i><i>←</i><i></i><b id="sgt"></b></div>
-    <div id="speed" class="drv"><b id="spd">0</b><span>km/h</span><i id="lim">50</i></div>
+    <div id="dash" class="drv"><div id="sgl" hidden><i></i><i></i><i>←</i><i></i><b id="sgt"></b></div>
+    <div id="speed" class="drv"><b id="spd">0</b><span>km/h</span><i id="lim">50</i></div></div>
   </div>
   <div id="lt" class="drv">
     <div class="rr"><button id="horn">경적</button><button id="view">시점: <span id="vw">위에서</span></button></div>
-    <div id="steer" aria-label="조이스틱"><div id="jb"><i></i><i></i><i></i><div id="jk"></div></div></div>
+    <div id="steer" aria-label="핸들"><svg id="whl" viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="63" fill="#15181a55" stroke="#0c0d0e" stroke-width="21"/><circle cx="75" cy="75" r="63" fill="none" stroke="#3b4144" stroke-width="15"/><path d="M15 70H52V88H16ZM135 70H98V88H134ZM66 98H84V136H66Z" fill="#3b4144" stroke="#0c0d0e" stroke-width="3"/><circle cx="75" cy="80" r="25" fill="#24292b" stroke="#0c0d0e" stroke-width="3"/><path d="M64 84H86L83 75H67Z" fill="#dba13a"/><path d="M64.600 12.900A63 63 0 0 1 85.400 12.900" fill="none" stroke="#dba13a" stroke-width="15"/></svg></div>
   </div>
   <div id="ped" class="drv"><div><button id="rev">후진 R</button><button id="brk">브레이크</button></div><button id="gas">엑셀</button></div>
   <nav id="homebar"><button data-k="door" class="pri">출근</button><button data-k="bed">잠자기</button><button data-k="pc">컴퓨터·상점</button><button data-k="closet">옷장</button></nav>

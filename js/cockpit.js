@@ -98,10 +98,10 @@ function drawNav(dt) {
   x.fillStyle = '#1f5fe0'; rrect(x, 8, 8, 158, 112, 10); x.fill(); x.fillStyle = x.strokeStyle = '#fff'; const d = turn ? turn[1] : nav ? R.len : 0;
   if (nav) { turnGlyph(x, turn ? turn[0] : '', 46, 50, 1.15); x.font = '40px ' + FONT; x.fillText(d >= 1000 ? (d / 1000).toFixed(1) + 'k' : Math.round(d / 10) * 10 + 'm', 82, 46, 80); x.font = '25px ' + FONT; x.fillText(turn ? turn[0] + (turn[0] === '우회전' ? ' 2차로' : ' 1차로') : '목적지 직진', 20, 97, 138); }
   else { x.font = '30px ' + FONT; x.fillText(b ? '목적지' : '안전운행', 22, 44, 132); x.font = '22px ' + FONT; x.fillText(b ? kmText(hyp(b.x - c.x, b.z - c.z)) + ' 직선거리' : '경로 없음', 22, 84, 134); }
-  const lim = G.limit || 50, k = Math.abs(c.v) * 3.6; x.fillStyle = '#e03a2f'; x.beginPath(); x.arc(44, 172, 33, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(44, 172, 25, 0, 7); x.fill(); x.fillStyle = '#16191b'; x.textAlign = 'center'; x.font = '32px ' + FONT; x.fillText(lim, 44, 174); x.fillStyle = k > lim + 3 ? '#e5342b' : col.t; x.font = '34px ' + FONT; x.fillText(Math.floor(k), 112, 174);
+  const lim = G.limit || 50, k = Math.abs(c.v) * CFG.kmh; x.fillStyle = '#e03a2f'; x.beginPath(); x.arc(44, 172, 33, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(44, 172, 25, 0, 7); x.fill(); x.fillStyle = '#16191b'; x.textAlign = 'center'; x.font = '32px ' + FONT; x.fillText(lim, 44, 174); x.fillStyle = k > lim + 3 ? '#e5342b' : col.t; x.font = '34px ' + FONT; x.fillText(Math.floor(k), 112, 174);
   if (jam) { x.fillStyle = '#e5342b'; rrect(x, 368, 8, 104, 40, 8); x.fill(); x.fillStyle = '#fff'; x.font = '25px ' + FONT; x.fillText('앞 정체', 420, 29); }
   x.fillStyle = nt ? '#0c0f12' : '#23292e'; x.fillRect(0, 244, 480, 56); x.fillStyle = '#fff'; x.font = '30px ' + FONT; x.textAlign = 'left';
-  if (nav) { const t = S.T + R.len / 9 * CFG.minPerSec * (jam ? 1.5 : 1), z = Math.floor(t) % 1440; x.fillText(`도착 ${String(Math.floor(z / 60)).padStart(2, '0')}:${String(z % 60).padStart(2, '0')}`, 16, 273); x.fillStyle = '#8fb8ff'; x.fillText(kmText(R.len), 190, 273); }
+  if (nav) { const t = S.T + R.len / 7 * CFG.minPerSec * (jam ? 1.5 : 1), z = Math.floor(t) % 1440; x.fillText(`도착 ${String(Math.floor(z / 60)).padStart(2, '0')}:${String(z % 60).padStart(2, '0')}`, 16, 273); x.fillStyle = '#8fb8ff'; x.fillText(kmText(R.len), 190, 273); }
   else x.fillText(b ? '경로 안내는 내비 업그레이드 후 이용' : `${clock()} 주행 중`, 16, 273, 448);
   C.navT.needsUpdate = true;
 }
