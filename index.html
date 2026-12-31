@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>서울 택시왕</title>
+<meta name="claude:search" content="휴대폰에서 하는 1인칭 3D 택시 운전 게임. 축소판 서울에서 손님을 태우고 콜을 잡고 호객하며 돈을 벌어 차량, 내비게이션, 집을 업그레이드하고 동료 기사들과 이달의 우수사원을 겨룬다. 채도 낮은 사실적인 도시에 색깔로 구분되는 사람들이 나오는 운전 시뮬레이션, 경영 게임.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#15181a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-mode="title">
+<canvas id="cv"></canvas>
+<div id="lid"></div>
+
+<section id="title">
+  <div class="tcard">
+    <h1>서울 택시왕</h1>
+    <p id="load">서울을 짓는 중이에요</p>
+    <button id="cont" class="pri" hidden>이어하기</button>
+    <button id="new" hidden>새로 시작</button>
+  </div>
+</section>
+
+<main id="hud" hidden>
+  <div id="stat">
+    <p id="date"></p><p id="money"></p><p id="goal"></p>
+    <div class="bar">피로<span><i id="bf"></i></span></div>
+    <div class="bar">연료<span><i id="bg"></i></span></div>
+    <div class="bar">차량<span><i id="bh"></i></span></div><p id="dirty" hidden>뒷좌석 오염</p>
+  </div>
+  <div id="mid">
+    <div id="job" hidden>
+      <svg id="arr" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 34 34 20 27 6 34Z"/></svg>
+      <div><b id="jt"></b><p id="jd"></p><div id="js"><i id="jsb"></i></div></div>
+      <span id="jl"></span>
+    </div>
+    <div id="warn" hidden><b id="wt"></b><span><i id="wb"></i></span></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="call" hidden></div>
+    <div id="receipt" hidden></div>
+  </div>
+  <div id="right">
+    <canvas id="mini" class="drv" width="200" height="200" role="button" aria-label="지도 열기"></canvas>
+    <div class="rr"><span id="rank" class="drv"></span><button id="menu">메뉴</button></div>
+  </div>
+  <div id="low">
+    <p id="say" hidden></p>
+    <div id="choice" hidden></div>
+    <button id="go" hidden></button>
+    <button id="tout" hidden>호객하기</button>
+    <div id="speed" class="drv"><b id="spd">0</b><span>km/h</span><i id="lim">50</i><u id="sig" hidden></u></div>
+  </div>
+  <div id="lt" class="drv">
+    <div class="rr"><button id="horn">경적</button><button id="view">시점: <span id="vw">위에서</span></button></div>
+    <div id="steer" aria-label="좌우 방향키"><button id="kl" tabindex="-1" aria-label="왼쪽"><svg viewBox="0 0 40 40"><path d="M27 6 10 20 27 34Z"/></svg></button><button id="kr" tabindex="-1" aria-label="오른쪽"><svg viewBox="0 0 40 40"><path d="M13 6 30 20 13 34Z"/></svg></button></div>
+  </div>
+  <div id="ped" class="drv"><div><button id="rev">후진 R</button><button id="brk">브레이크</button></div><button id="gas">엑셀</button></div>
+  <nav id="homebar"><button data-k="door" class="pri">출근</button><button data-k="bed">잠자기</button><button data-k="pc">컴퓨터·상점</button><button data-k="closet">옷장</button></nav>
+</main>
+
+<div id="flash"></div>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mt" hidden><div class="box"><h2 id="mt"></h2><div id="mb"></div><footer id="mf"></footer></div></div>
+<div id="fade"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/util.js"></script>
+<script src="js/world.js"></script>
+<script src="js/crowd.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/police.js"></script>
+<script src="js/cockpit.js"></script>
+<script src="js/home.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script>
+{
+  // 글꼴을 잠깐 기다린 뒤(간판에 쓰임) 도시를 만든다
+  const start = () => setTimeout(() => {
+    const p = document.getElementById('load');
+    try { boot(); p.textContent = '택시 한 대로 이달의 우수사원까지'; document.getElementById('new').hidden = false; }
+    catch (e) { console.error(e); p.textContent = '3D 화면을 열지 못했어요. 최신 크롬이나 사파리에서 다시 열어주세요.'; }
+  }, 30);
+  if (typeof THREE === 'undefined') document.getElementById('load').textContent = '3D 엔진을 받지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
+  else Promise.race([document.fonts ? document.fonts.load("40px 'Do Hyeon'", '택시서울') : 0, new Promise(r => setTimeout(r, 2500))]).then(start, start);
+}
+</script>
+</body>
+</html>
