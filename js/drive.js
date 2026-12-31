@@ -11,7 +11,7 @@ function gearbox(dt) {
 }
 // 가속과 제동에 따라 앞뒤로, 코너에서 옆으로 출렁이는 차체
 function sway(dt, rate, v0) {
-  const c = G.car, tp = clamp(-(c.v - v0) / dt * .0042, -.022, .03), tr = clamp(rate * Math.abs(c.v) * .0042, -.04, .04);
+  dt = Math.max(dt, .001); const c = G.car, tp = clamp(-(c.v - v0) / dt * .0042, -.022, .03), tr = clamp(rate * Math.abs(c.v) * .0042, -.04, .04);
   c.vp = (c.vp || 0) + ((tp - c.pitch) * 52 - (c.vp || 0) * 6.5) * dt; c.pitch += c.vp * dt; c.vr = (c.vr || 0) + ((tr - c.roll) * 44 - (c.vr || 0) * 6) * dt; c.roll += c.vr * dt;
 }
 // ---- 정속 주행: 제한속도와 앞차를 살피며 속도를 유지한다. 신호는 운전자가 직접 멈춘다 ----
@@ -56,7 +56,7 @@ function buildDrive() {
 }
 function viewDrive(dt, top) {
   const rain = G.S.weather && weatherName() !== '눈'; if (G.S.weather) D.wipe += dt * (rain ? 2.6 : 1.7); else D.wipe = 0; const a = -1.35 + (1 - Math.cos(D.wipe)) * .5 * 1.75; for (const w of D.wip) w.rotation.z = -a;
-  D.bl.forEach((e, i) => e.visible = top && sigLit(i ? 1 : -1)); D.side.visible = G.mirrorOn; if (!D.drag) D.lookTo = 0; D.look = lerp(D.look, D.lookTo, Math.min(1, dt * (D.drag ? 14 : 4)));
+  D.bl.forEach((e, i) => e.visible = top && sigLit(i ? 1 : -1)); D.side.visible = G.mirrorOn && !(G.chase && G.chase.ar); if (!D.drag) D.lookTo = 0; D.look = lerp(D.look, D.lookTo, Math.min(1, dt * (D.drag ? 14 : 4)));
 }
 function initDrive() {
   const on = (id, f) => document.getElementById(id).addEventListener('click', f); on('sl', () => setSig(-1)); on('sr', () => setSig(1)); on('cru', () => setCruise(!D.cruise)); on('rad', nextRadio);

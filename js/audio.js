@@ -4,7 +4,7 @@ const A = { ctx: null, on: true, music: true, vib: true };
 const canBuzz = typeof navigator.vibrate === 'function';
 function buzz(p) { if (!A.vib || !canBuzz || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return; try { navigator.vibrate(p); } catch (e) {} }
 function audioStart() {
-  if (A.ctx) { A.ctx.state === 'suspended' && A.ctx.resume().catch(() => {}); return; }
+  if (A.ctx) { A.ctx.state !== 'running' && A.ctx.resume().catch(() => {}); return; }
   try {
     const x = A.ctx = new (window.AudioContext || window.webkitAudioContext)(); A.out = x.createGain(); A.out.gain.value = A.on ? .8 : 0; A.out.connect(x.destination);
     A.eng = x.createOscillator(); A.eng.type = 'sawtooth'; A.eng2 = x.createOscillator(); A.eng2.type = 'triangle'; A.lp = x.createBiquadFilter(); A.lp.type = 'lowpass'; A.lp.frequency.value = 200; A.eg = x.createGain(); A.eg.gain.value = 0;

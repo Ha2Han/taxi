@@ -49,10 +49,10 @@ function updateHome(dt, ix, iz, t) {
   H.ph += mv * 6; walkAnim(m, H.ph, mv ? 1 : 0);
   if (H.cat) { const c = H.cat.position, a = Math.sin(t * .2) * 1.3 + 1; H.cat.rotation.y += angDiff(Math.atan2(-(a - c.x), .3) - H.cat.rotation.y) * dt * 3; c.x += (a - c.x) * dt; c.y = Math.abs(Math.sin(t * 5)) * .02; }
   H.near = H.spots.find(s => hyp(s.x - p.x, s.z - p.z) < .95) || null;
-  const as = innerWidth / innerHeight; H.cam.aspect = as; H.cam.fov = Math.max(34, 2 * Math.atan(.4 / as) * 180 / Math.PI); H.cam.position.set(0, 7.6, 9.6); H.cam.lookAt(0, as > 1.2 ? .35 : .2, -.1); H.cam.updateProjectionMatrix();
+  const as = G.vw / G.vh; H.cam.aspect = as; H.cam.fov = Math.max(34, 2 * Math.atan(.4 / as) * 180 / Math.PI); H.cam.position.set(0, 7.6, 9.6); H.cam.lookAt(0, as > 1.2 ? .35 : .2, -.1); H.cam.updateProjectionMatrix();
 }
 const _ray = new THREE.Raycaster(), _pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function tapHome(cx, cy) {
-  _ray.setFromCamera({ x: cx / innerWidth * 2 - 1, y: 1 - cy / innerHeight * 2 }, H.cam); const q = _ray.ray.intersectPlane(_pl, new THREE.Vector3()); if (!q) return;
+  _ray.setFromCamera({ x: cx / G.vw * 2 - 1, y: 1 - cy / G.vh * 2 }, H.cam); const q = _ray.ray.intersectPlane(_pl, new THREE.Vector3()); if (!q) return;
   const s = H.spots.find(s => hyp(s.x - q.x, s.z - q.z) < 1.5); H.goal = s ? { x: s.x, z: s.z, k: s.k } : { x: clamp(q.x, -3.1, 3.6), z: clamp(q.z, -2.2, 2.9) };
 }

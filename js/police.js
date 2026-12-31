@@ -21,8 +21,8 @@ function rearShot(r) {
   C.g.visible = false; r.shadowMap.autoUpdate = false; r.setRenderTarget(COP.rt); r.render(G.scene, k); r.setRenderTarget(null); r.shadowMap.autoUpdate = sh; C.g.visible = v;
 }
 function rearDraw(r) {
-  const e = document.getElementById('rear').getBoundingClientRect(); if (!e.width) return; const y = innerHeight - e.bottom;
-  r.setViewport(e.left, y, e.width, e.height); r.setScissor(e.left, y, e.width, e.height); r.setScissorTest(true); r.render(COP.qs, COP.qc); r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight);
+  const e = document.getElementById('rear').getBoundingClientRect(), q = r.domElement.getBoundingClientRect(); if (!e.width || !q.width) return; const x = e.left - q.left, y = q.bottom - e.bottom; // 캔버스 기준 좌표
+  r.setViewport(x, y, e.width, e.height); r.setScissor(x, y, e.width, e.height); r.setScissorTest(true); r.render(COP.qs, COP.qc); r.setScissorTest(false); r.setViewport(0, 0, G.vw, G.vh);
 }
 // 옆으로 나와 나란히 달리다가 앞을 막는다. 직선 도로에서만 하고 교차로 앞에서는 다시 뒤로 붙는다
 function sideRun(u, dt) {

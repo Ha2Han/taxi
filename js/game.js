@@ -17,7 +17,7 @@ function ranking() {
   const a = G.S.rivals.map(r => ({ n: r.n, rev: rivalRev(r), rating: r.rating })); a.push({ n: '나', me: true, rev: G.S.rev, rating: myRating() });
   for (const e of a) e.score = score(e.rev, e.rating); return a.sort((p, q) => q.score - p.score);
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); } catch (e) { /* 저장 불가 환경 */ } }
+function save() { if (G.over) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); } catch (e) { /* 저장 불가 환경 */ } }
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!s || !s.rivals) return null; if (s.cars && s.cars.black) s.lic = 1; return { ...freshState(), ...s }; } catch (e) { return null; } }
 function spec() {
   const c = CARS[G.S.car], u = G.S.up, wet = G.S.weather ? [.72, .88, 1][u.tire] : 1;
@@ -79,6 +79,8 @@ function driveCar(dt) {
   if (c.brk > .85 && c.v > 9 && G.job && G.job.phase === 'ride' && !(G.roughT > 0)) { G.roughT = 4; mood(-6 * k.soft * TYPES[G.job.type].smooth, pick(TYPES[G.job.type].rough)); }
   if (Math.abs(rate * a) > 7.6 && G.job && G.job.phase === 'ride' && !(G.roughT > 0)) { G.roughT = 4; mood(-4 * k.soft * TYPES[G.job.type].smooth, '코너가 너무 급해요!'); }
   G.roughT -= dt;
+  if (isFinite(c.x + c.z + c.yaw + c.v)) { G.safe = [c.x, c.z, c.yaw]; } else { const q = G.safe || [HOME.x, HOME.z, 0]; c.x = q[0]; c.z = q[1]; c.yaw = q[2]; c.v = c.yr = c.steer = 0; }
+  if (!isFinite(c.pitch + c.roll + c.vp + c.vr)) c.pitch = c.roll = c.vp = c.vr = 0;
 }
 function bump(p, other) {
   G.shake = Math.min(.35, p * .035); if (G.bumpT > 0) return; buzz(Math.round(clamp(p * 35, 60, 400))); G.bumpT = 1.6; SFX.crash();
@@ -166,7 +168,7 @@ function updateHail(dt) {
 }
 function startBoard(c, call, disc) {
   freeSprite(c.tag); c.tag = null; unwave(c.g); if (!c.dest) c.dest = pickDest(c.x, c.z);
-  G.job = { ...(call ? G.job : {}), phase: 'board', cust: c, type: c.type, dest: c.dest, disc, t: 0, call }; G.guide = false; clearOffer(); G.input.gas = 0; const hs = HOT.find(h => hyp(h.x - c.x, h.z - c.z) < 70); G.job.hot = !!hs; G.job.surge = G.surge && hs === G.surge.h; if (G.job.surge) toast('특수 요금 1.5배', 'ok'); hud(true);
+  G.job = { ...(call ? G.job : {}), phase: 'board', cust: c, type: c.type, dest: c.dest, disc, t: 0, call }; G.guide = false; if (!call) { G.route = null; setBeacon(null); } clearOffer(); G.input.gas = 0; const hs = HOT.find(h => hyp(h.x - c.x, h.z - c.z) < 70); G.job.hot = !!hs; G.job.surge = G.surge && hs === G.surge.h; if (G.job.surge) toast('특수 요금 1.5배', 'ok'); hud(true);
 }
 function walkTo(c, x, z, dt, sp = 3.2) { const p = c.g.position, dx = x - p.x, dz = z - p.z, L = hyp(dx, dz); if (L > .1) { const m = Math.min(L, sp * dt); p.x += dx / L * m; p.z += dz / L * m; c.g.rotation.y = Math.atan2(-dx, -dz); c.ph += m * 5; walkAnim(c.g, c.ph); } return L < .25; }
 const doorPos = () => { const c = G.car, r = [Math.cos(c.yaw), -Math.sin(c.yaw)], b = [Math.sin(c.yaw), Math.cos(c.yaw)]; return [c.x + r[0] * 1.35 + b[0] * .9, c.z + r[1] * 1.35 + b[1] * .9]; };
@@ -236,19 +238,19 @@ function cancelJob() { const J = G.job; if (!J || J.phase !== 'pickup') return; 
 function updateCalls(dt) {
   const S = G.S;
   if (G.offer) { const o = G.offer; o.t += dt; if (o.rt && o.t > o.rt) { o.rival.bonus += 5000; SFX.bad(); clearOffer(); } else if (o.t > o.ttl) clearOffer(); else drawOffer(); return; }
-  if (G.job && !(G.job.phase === 'leave')) return; if ((G.callT -= dt) > 0) return; G.callT = rand(7, 14) * [1, .65, .5][S.up.call] * co().call;
+  if (G.chase || G.job && !(G.job.phase === 'leave')) return; if ((G.callT -= dt) > 0) return; G.callT = rand(7, 14) * [1, .65, .5][S.up.call] * co().call;
   const near = PLACES.filter(p => { const D = hyp(p.x - G.car.x, p.z - G.car.z); return D > 30 && D < 270; }); if (!near.length) return;
   const from = pick(near), dest = pickDest(from.x, from.z, S.up.call >= 2 && Math.random() < .6), r = findRoute(from.x, from.z, from.dir, dest), to = findRoute(G.car.x, G.car.z, heading(), from); if (!r || !to) return;
   const type = pickType(), ttl = [8, 11, 13][S.up.call];
   G.offer = { type, from, dest, dist: r.len, to: to.len, fare: fareOf(r.len), t: 0, ttl, rt: Math.random() < co().steal ? rand(3.2, ttl) : 0, rival: pick(S.rivals) }; SFX.call(); drawOffer(true);
 }
 function acceptOffer() {
-  const o = G.offer; if (!o || G.job) return; const p = o.from; clearOffer();
+  const o = G.offer; if (!o || G.job || G.chase) return; const p = o.from; clearOffer();
   const c = newCust({ type: o.type, dest: o.dest, x: p.x, z: p.z, px: p.px, pz: p.pz, R: p.R, dir: p.dir, call: true });
   G.job = { phase: 'pickup', cust: c, type: o.type, dest: o.dest, left: 55 + o.to / 3.6, t: 0, call: true }; G.guide = false; G.routeT = 0; setBeacon(p); SFX.coin(); hud(true);
 }
 // ---- 호객 ----
-function nearPed() { if (G.job || Math.abs(G.car.v) > 3 || !crowdHere()) return null; // 인도에 사람이 몰린 곳에서만
+function nearPed() { if (G.job || G.chase || Math.abs(G.car.v) > 3 || !crowdHere()) return null; // 인도에 사람이 몰린 곳에서만
   let b = null, bd = 15; for (const p of T.peds) { if (p.cool > 0 || p.cross || p.hop > 0 || p.x > 9e5) continue; const D = hyp(p.x - G.car.x, p.z - G.car.z); if (D < bd) { bd = D; b = p; } } return b; }
 function tout() {
   const p = nearPed(); if (!p || G.choice) return; SFX.tap(); p.talk = true; G.car.v *= .3; p.yaw = Math.atan2(-(G.car.x - p.x), -(G.car.z - p.z)); p.stand = 0; say(`(${p.drunk ? '비틀거리며 ' : ''}${p.mood.hint})`, 12, p.drunk ? '취객' : '보행자');
@@ -273,21 +275,21 @@ function life(dt) {
     G.surgeT = rand(70, 120); const hs = HOT.filter(h => hotLevel(h) > .4 && hyp(h.x - G.car.x, h.z - G.car.z) < 700); if (hs.length) { const h = pick(hs); G.surge = { h, t: 90, why: pick(SURGE_WHY[hour() >= 18 || hour() < 5 ? 'night' : 'day']) }; toast(`${h.n} ${G.surge.why}! 잠시 요금 1.5배`, 'warn'); SFX.call(); } }
   { const h = HOT.find(h => hyp(h.x - G.car.x, h.z - G.car.z) < 55); if (h && G.hotIn !== h && !G.job && hotLevel(h) > .4)  G.hotIn = h || null; }
   if (S.money < CFG.bankrupt) return gameOver('파산', '빚이 20만 원을 넘어 더는 택시를 몰 수 없게 됐어요.');
-  if (S.T >= 1740) { toast('해가 뜨기 전에 집으로 돌아왔어요', 'warn'); goHome(); }
+  if (S.T >= 1740 && !G.over) { toast('해가 뜨기 전에 집으로 돌아왔어요', 'warn'); goHome(); }
 }
 function clearStreet() { D.cruise = D.sig = 0; chaseOff(); G.shove = 0; G.surge = null; G.surgeT = 35; G.guide = false; G.S.gearR = 0; if (G.job) { if (G.job.cust.g.parent) G.job.cust.g.parent.remove(G.job.cust.g); freeSprite(G.job.cust.tag); } for (const c of [...G.hail]) dropCust(c); for (const f of G.fx) G.scene.remove(f.c.g); G.fx = []; G.job = null; clearOffer(); clearChoice(); G.route = null; setBeacon(null); say(''); }
 function tow() { pay(CFG.tow, 'fines'); G.S.hp = 60; toast('차가 멈춰 견인됐어요', 'bad'); goHome(`차량이 크게 부서져 견인됐어요. 견인·수리비 ${won(CFG.tow)}.`); }
 function startShift() { G.mode = 'drive'; clearStreet(); placeCar(HOME); resetActors(); dressCockpit(G.S); for (let i = 0; i < 4; i++) spawnHailer(40, 200); G.callT = 5; resetInput(); showMode(); if (G.S.tut !== 2) { G.S.tut = 2; tutorial(); } save(); }
 function enterHome() { G.mode = 'home'; resetInput(); const n = hour() > 18.5 || hour() < 6; dressHome(G.S, n); setMyLook(G.S); H.me.position.set(n ? 2.8 : -1.5, 0, n ? 1.1 : -.4); H.goal = null; showMode(); }
 function goHome(note) { clearStreet(); enterHome(); dayReport(note); save(); }
-function lostDay(n, title, text) { clearStreet(); for (let i = 0; i < n; i++) nextDay(); G.S.T = 420; enterHome(); modal(title, `<p>${text}</p>`, [['확인']], true); save(); }
+function lostDay(n, title, text) { clearStreet(); for (let i = 0; i < n && !G.over; i++) nextDay(); G.S.T = 420; if (G.over) return; enterHome(); modal(title, `<p>${text}</p>`, [['확인']], true); save(); }
 function sleep() { // 낮에는 저녁까지, 밤에는 아침이나 저녁까지
   const T = G.S.T, am = clamp(31 - T / 60, 3, 11), pm = T < 1000 ? (1080 - T) / 60 : clamp(42 - T / 60, 3, 12);
   modal('얼마나 잘까요?', `<p>낮에는 콜과 관광객이 많고, 밤에는 요금이 30% 비싸고 번화가가 붐비지만 취객이 탈 수 있어요.</p>`, T < 1000 ? [['저녁 6시까지, 야간 근무', () => rest(pm, 1080, false)], ['그만두기']] : [['아침 7시까지, 주간 근무', () => rest(am, 420, true)], ['저녁 6시까지, 야간 근무', () => rest(pm, 1080, true)], ['그만두기']]);
 }
 function rest(h, T, next) {
   const S = G.S, com = comfort(), before = S.fatigue; S.fatigue = Math.max(0, S.fatigue - h * 8.5 - com); SFX.sleep(); const base = dayPay(); if (next) nextDay(); S.T = T; if (G.over) return;
-  fade(() => { enterHome(); modal(T === 420 ? '좋은 아침이에요' : '야간 근무를 준비해요', `<p>${h.toFixed(1)}시간 자고 피로가 ${Math.round(before)}에서 ${Math.round(S.fatigue)}로 줄었어요.${com ? ` 집 덕분에 ${com}만큼 더 쉬었어요.` : ''}</p><p>날씨: ${weatherName()}.${next ? ` 월세와 생활비 ${won(CFG.dailyCost)}이 나갔어요.${co().daily ? ` 차량 할부 ${won(co().daily)}도 나갔어요.` : ''}${co().base ? base ? ` 기본급 ${won(base)}이 들어왔어요.` : ' 어제 3명을 못 태워 기본급이 없어요.' : ''}` : ''}</p><p>오늘의 목표: ${S.today.ms.map(m => `${m.n} ${m.goal}번 (${won(m.rw)})`).join(', ')}</p>`, [['시작']]); save(); });
+  fade(() => { enterHome(); modal(T === 420 ? '좋은 아침이에요' : '야간 근무를 준비해요', `<p>${h.toFixed(1)}시간 자고 피로가 ${Math.round(before)}에서 ${Math.round(S.fatigue)}로 줄었어요.${com ? ` 집 덕분에 ${com}만큼 더 쉬었어요.` : ''}</p><p>날씨: ${weatherName()}.${next ? ` 월세와 생활비 ${won(CFG.dailyCost)}이 나갔어요.${co().daily ? ` 차량 할부 ${won(co().daily)}도 나갔어요.` : ''}${co().base ? base ? ` 기본급 ${won(base)}이 들어왔어요.` : ' 어제 2명을 못 태워 기본급이 없어요.' : ''}` : ''}</p><p>오늘의 목표: ${S.today.ms.map(m => `${m.n} ${m.goal}번 (${won(m.rw)})`).join(', ')}</p>`, [['시작']]); save(); });
 }
 const comfort = () => HOMES[G.S.home].comfort + (G.S.furn.bed3 ? FURN.bed3.comfort : G.S.furn.bed2 ? FURN.bed2.comfort : 0) + Object.keys(G.S.furn).filter(k => !k.startsWith('bed')).reduce((s, k) => s + FURN[k].comfort, 0);
 const weatherName = () => G.S.weather ? (G.S.month <= 2 || G.S.month === 12 ? '눈' : '비') : '맑음';
@@ -317,7 +319,7 @@ function interact() {
 // 가까운 시설 길안내
 function guideTo(k) { if (G.job) return toast('손님을 모신 뒤에 이용하세요', 'warn'); const s = SERVICES.filter(s => s.svc === k).map(s => { const r = findRoute(G.car.x, G.car.z, heading(), s); return [s, r ? r.len : 1e9]; }).sort((a, b) => a[1] - b[1])[0][0]; G.guide = true; G.routeT = 0; setBeacon(s); toast(`${s.n}까지 안내할게요`, 'ok'); }
 function endGuide() { G.guide = false; G.route = null; setBeacon(null); }
-function resetInput() { Object.assign(G.input, { l: 0, r: 0, gas: 0, brake: 0, pad: null }); G.car.v = 0; }
+function resetInput() { D.drag = null; D.look = D.lookTo = 0; G.look = 0; G.shake = 0; Object.assign(G.input, { l: 0, r: 0, gas: 0, brake: 0, pad: null }); G.car.v = 0; }
 function setBeacon(p) { G.beaconAt = p; if (G.beacon) { G.beacon.visible = !!p; if (p) G.beacon.position.set(p.x, 0, p.z); } }
 function routeTick(dt) {
   const t = G.beaconAt; if (!t) { G.route = null; return; } if ((G.routeT -= dt) > 0) return; G.routeT = .5;
@@ -330,6 +332,7 @@ function chevrons() {
   M.count = n; M.instanceMatrix.needsUpdate = true;
 }
 function step(dt) { // 게임 논리 한 스텝
+  if (!(dt > 0)) return;
   G.time += dt; if (G.mode === 'home') { const I = G.input; updateHome(dt, I.r - I.l, I.brake - I.gas, G.time); return; }
   SIG.t += dt;
   if (G.mode === 'drive') { driveCar(dt); sigStep(dt); rules(dt); updateHail(dt); updateJob(dt); if (G.mode !== 'drive') return; updateCalls(dt); life(dt); if (G.mode !== 'drive') return; routeTick(dt);
@@ -345,7 +348,7 @@ function applySky() {
   const a = clamp((h - 6) / 13, 0, 1) * Math.PI; G.sunDir = [Math.cos(a) * 70, 26 + Math.sin(a) * 52, 34]; G.sky.material.uniforms.s.value.set(...G.sunDir).normalize(); G.sky.material.uniforms.sg.value = (1 - k.night) * (wet ? 0 : 1);
 }
 function view(dt) {
-  const c = G.car, cam = G.cam, as = innerWidth / innerHeight; cam.aspect = as;
+  const c = G.car, cam = G.cam, as = G.vw / G.vh; cam.aspect = as;
   if (G.mode === 'title') { const a = G.time * .05 + 2.6; cam.fov = as > 1 ? 46 : 62; cam.position.set(60 + Math.cos(a) * 210, 74, -120 + Math.sin(a) * 170); cam.lookAt(60, 30, -150); C.g.visible = false; G.top = false; }
   else {
     const top = G.top = !!G.S.view, v = Math.abs(c.v); C.g.visible = true; G.shake = Math.max(0, G.shake - dt); const sh = G.shake * .1, bob = Math.sin(G.time * 13) * .0016 * Math.min(1, v / 8);
@@ -366,7 +369,9 @@ function view(dt) {
 let last = 0, frame = 0, slow = 0, skyT = 0, hudT = 0;
 function loop(ts) {
   requestAnimationFrame(loop); const raw = (ts - last) / 1000 || .016; last = ts; const dt = Math.min(.05, raw); frame++;
-  if (!G.paused) step(dt); spinPicks(ts); renderAll(dt);
+  const cv = G.r.domElement; if (cv.clientWidth && (cv.clientWidth !== G.vw || cv.clientHeight !== G.vh)) resize();
+  if (!G.paused) try { step(dt); } catch (e) { if (G.err !== e.message) { G.err = e.message; console.error(e); } } // 한 번의 오류로 화면이 멈추지 않게 한다
+  if (G.lost) return; spinPicks(ts); renderAll(dt);
   if (raw < .5 && G.mode === 'drive') { slow = lerp(slow, raw, .02); if (slow > .036 && frame % 200 === 0) { if (G.sun.castShadow) { G.sun.castShadow = false; slow = .02; return; } const p = G.r.getPixelRatio(); if (p > .8) { G.r.setPixelRatio(Math.max(.8, p * .8)); resize(); } else G.mirrorOn = false; slow = .02; } }
 }
 function renderAll(dt) {
@@ -378,7 +383,9 @@ function renderAll(dt) {
   else if (G.mode === 'drive' && !G.top && G.mirrorOn && frame % (G.low ? 3 : 2) === 0) { C.mirror.visible = D.side.visible = false; const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(C.rt); r.render(G.scene, C.mcam); r.setRenderTarget(null); r.shadowMap.autoUpdate = sh; C.mirror.visible = true; D.side.visible = G.mirrorOn; }
   r.render(G.scene, G.cam); if (rear) rearDraw(r);
 }
-function resize() { G.r.setSize(innerWidth, innerHeight, false); }
+function resize() { // 창이 아니라 실제 캔버스 크기에 맞춘다. 회전이나 확대 뒤에 둘이 어긋나면 그림이 구석으로 밀린다
+  const e = G.r.domElement; G.vw = e.clientWidth || innerWidth; G.vh = e.clientHeight || innerHeight; G.r.setSize(G.vw, G.vh, false); G.r.setScissorTest(false); G.r.setViewport(0, 0, G.vw, G.vh);
+}
 function boot() {
   G.low = matchMedia('(pointer:coarse)').matches || innerWidth < 900; G.S = loadSave() || freshState(); G.hasSave = !!loadSave();
   const r = G.r = new THREE.WebGLRenderer({ canvas: document.getElementById('cv'), antialias: !G.low, powerPreference: 'high-performance' }); r.setPixelRatio(Math.min(devicePixelRatio || 1, G.low ? 1.5 : 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -393,5 +400,6 @@ function boot() {
   const sh = new THREE.Shape(); sh.moveTo(-1.1, -.9); sh.lineTo(0, .5); sh.lineTo(1.1, -.9); sh.lineTo(1.1, 0); sh.lineTo(0, 1.4); sh.lineTo(-1.1, 0); G.chev = new THREE.InstancedMesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x35e0a0, defines: { NOGRADE: 1 }, transparent: true, opacity: .8, depthWrite: false }), 16); G.chev.frustumCulled = false; s.add(G.chev);
   G.stopBar = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff2a1c, defines: { NOGRADE: 1 }, transparent: true, opacity: .85, depthWrite: false })); G.stopBar.visible = false; s.add(G.stopBar);
   const rp = []; for (let i = 0; i < (G.low ? 260 : 600); i++) { const a = rand(TAU), d = rand(3.2, 22), y = rand(12); rp.push(Math.cos(a) * d, y, Math.sin(a) * d, Math.cos(a) * d, y + .5, Math.sin(a) * d); } const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); G.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xe6f2fa, transparent: true, opacity: .6 })); G.rain.frustumCulled = false; s.add(G.rain);
-  placeCar({ x: 60, z: -240, dir: 0 }); initActors(G.low); resetActors(); initDrive(); initUI(); resize(); addEventListener('resize', resize); showMode(); requestAnimationFrame(loop);
+  placeCar({ x: 60, z: -240, dir: 0 }); initActors(G.low); resetActors(); initDrive(); initUI(); resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 300));
+  r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); G.lost = true; save(); }); r.domElement.addEventListener('webglcontextrestored', () => { G.lost = false; skyT = 0; resize(); }); showMode(); requestAnimationFrame(loop);
 }
