@@ -8,6 +8,7 @@ const CFG = {
   dailyCost: 5000,
   fatiguePerHour: 4.2,
   signalFine: 15000, signalPoint: 15,
+  wind: 11, unwind: 16, // 핸들 감는 속도와 푸는 속도(초당, 1이 끝까지)
   suspendPoint: 40,
   signalRepeat: 5000, // 같은 날 신호위반을 반복하면 한 번마다 늘어나는 벌금(최대 3번)
   speedTiers: [[20, 10000, 5], [40, 20000, 15], [60, 30000, 30], [999, 50000, 40]], // 초과 속도(km/h) 이하, 벌금, 벌점. 어린이보호구역은 두 배

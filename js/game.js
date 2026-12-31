@@ -39,7 +39,7 @@ function driveCar(dt) {
   let st = I.pad !== null ? I.pad : I.r - I.l;
   if (S.fatigue > 78) st = clamp(st + Math.sin(G.time * .9) * Math.sin(G.time * 2.3) * (S.fatigue - 78) * .012, -1, 1); // 졸음운전
   if (G.shove) st = clamp(st + Math.sin(G.time * 5) * G.shove, -1, 1); // 난동으로 핸들이 흔들림
-  { const r = I.pad === null ? (st === 0 || st * c.steer < 0 ? 7 : 3.2) : 5; c.steer += clamp(st - c.steer, -dt * r, dt * r); } // 키를 짧게 누르면 살짝, 길게 누르면 크게
+  { const back = Math.abs(st) < Math.abs(c.steer) || st * c.steer < 0, r = I.pad === null ? (back ? CFG.unwind : CFG.wind * .6) : back ? CFG.unwind : CFG.wind; c.steer += clamp(st - c.steer, -dt * r, dt * r); } // 빨리 감고, 놓거나 반대로 꺾으면 더 빨리 푼다
   const gas = I.gas && S.fuel > 0 ? 1 : 0; c.gas += clamp(gas - c.gas, -dt * 6, dt * 3); c.brk += clamp(I.brake - c.brk, -dt * 8, dt * 1.5);
   const rv = I.rev || S.gearR ? -1 : 1; // 기어: 후진이면 엑셀이 뒤로 간다
   if (I.brake && !I.gas) c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - k.brake * (.35 + c.brk * .75) * dt);
@@ -48,7 +48,7 @@ function driveCar(dt) {
   else c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - (1 + Math.abs(c.v) * .035) * dt);
   const a = Math.abs(c.v), s = c.steer, sg = Math.sign(s), rate = Math.min(a / 2.7 * Math.tan(.72 * Math.abs(s)), a > .5 ? k.grip * Math.abs(s) / a : 9) * sg * Math.sign(c.v);
   c.yaw -= rate * dt;
-  if (Math.abs(st) < .06 && a > 2) { const ax = Math.round(c.yaw / (Math.PI / 2)) * Math.PI / 2, d = angDiff(ax - c.yaw); if (Math.abs(d) < .32) c.yaw += d * Math.min(1, dt * 3.2); } // 차선 정렬 보조
+  if (Math.abs(st) < .06 && a > 2) { const ax = Math.round(c.yaw / (Math.PI / 2)) * Math.PI / 2, d = angDiff(ax - c.yaw); if (Math.abs(d) < .32) c.yaw += d * Math.min(1, dt * 4.5); } // 차선 정렬 보조
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw); c.x += fx * c.v * dt; c.z += fz * c.v * dt;
   // 벽과 연석
   const rx = -fz, rz = fx;
@@ -354,7 +354,7 @@ function view(dt) {
       cam.position.set(c.x + bx * 9 + rand(-sh, sh) * 4, H, c.z + bz * 8 + rand(-sh, sh) * 4); cam.lookAt(c.x - bx * 2.5, 0, c.z - bz * 2.5);
     } else { G.cy = undefined; cam.fov = as > 1.25 ? 60 : lerp(84, 60, clamp((as - .5) / .75, 0, 1));
       const e = _v.copy(EYE).applyAxisAngle(_s.set(0, 1, 0), c.yaw); cam.position.set(c.x + e.x + rand(-sh, sh), e.y + bob * .4 + rand(-sh, sh), c.z + e.z); G.look = lerp(G.look || 0, G.chase && G.chase.ar ? .8 : 0, Math.min(1, dt * 4)); cam.rotation.set(-c.pitch * .7 - (as < 1 ? .02 : .045), c.yaw - c.steer * .07 + G.look, -c.roll * .5, 'YXZ'); }
-    C.spin.rotation.z = -c.steer * 1.7; C.head.rotation.x = Math.sin(G.time * 7) * .12 * Math.min(1, v / 5) + c.brk * .2;
+    C.spin.rotation.z = -c.steer * 3.6; C.head.rotation.x = Math.sin(G.time * 7) * .12 * Math.min(1, v / 5) + c.brk * .2;
     if (!top && !G.paused) drawNav(dt); const J = G.job; drawMeter(J && J.phase === 'ride' ? J.fare || CFG.baseFare : 0, J && J.phase === 'ride', v * 3.6, G.limit || 50, G.S.gearR || G.input.rev ? 'R' : 'D', G.time);
   }
   cam.updateProjectionMatrix(); G.sky.position.copy(cam.position); G.sky.material.uniforms.t.value = G.time;
