@@ -9,6 +9,9 @@ const CFG = {
   fatiguePerHour: 4.2,
   signalFine: 15000, signalPoint: 15,
   suspendPoint: 40,
+  signalRepeat: 5000, // 같은 날 신호위반을 반복하면 한 번마다 늘어나는 벌금(최대 3번)
+  speedTiers: [[20, 10000, 5], [40, 20000, 15], [60, 30000, 30], [999, 50000, 40]], // 초과 속도(km/h) 이하, 벌금, 벌점. 어린이보호구역은 두 배
+  obeyGoal: 10, // 신호를 이만큼 연속으로 지키면 벌점 5점 감면, 벌점이 없으면 보너스
   hospital: 30000, tow: 30000, rescue: 15000, proxy: 12000,
   bankrupt: -200000,
   prizes: [200000, 100000, 50000],

@@ -409,11 +409,11 @@ function buildWorld(scene) {
     for (let d = 0; d < 4; d++) {
       if (!neighbor(c, r, (d + 2) % 4)) continue;
       const F = DIRS[d], Q = DIRS[(d + 1) % 4], x = COLS[c] + F[0] * (RW + 1), z = ROWS[r] + F[1] * (RW + 1), X = q => x + Q[0] * q, Z = q => z + Q[1] * q, h = !!Q[0], b = at(x, z);
-      b.cyl(.15, 6.4, 0xe3b73a, X(RW + 1), 3.2, Z(RW + 1)); b.box(h ? 6 : .16, .16, h ? .16 : 6, 0xe3b73a, X(RW - 2), 6.3, Z(RW - 2));
-      b.box(h ? 4.1 : .5, 1.1, h ? .5 : 4.1, 0x17191a, X(3.6), 5.9, Z(3.6));
-      if (hasU(c, r, d)) W.uSigns.push([X(.6) - F[0] * .3, 5.9, Z(.6) - F[1] * .3, d]);
-      if (SIGCAM.has(c + ',' + r)) { b.box(.7, .5, .7, 0xf4f1e6, X(6), 6.7, Z(6)); at(x, z, 'glow').sph(.15, .15, .15, 0xff4236, X(6) - F[0] * .4, 6.7, Z(6) - F[1] * .4); }
-      ['r', 'y', 'l', 'g'].forEach((k, i) => { const q = 3.6 + (i - 1.5) * .98; lampPos.push([X(q) - F[0] * .3, 5.9, Z(q) - F[1] * .3, yawOf(d), 1]); W.lampRef.push([c, r, d, k]); });
+      b.cyl(.17, 7.4, 0xe3b73a, X(RW + 1), 3.7, Z(RW + 1)); b.box(h ? 7.6 : .18, .18, h ? .18 : 7.6, 0xe3b73a, X(RW - 2.8), 7.2, Z(RW - 2.8));
+      b.box(h ? 6.8 : .3, 2.05, h ? .3 : 6.8, 0xe8e6da, X(3.6) + F[0] * .16, 6.05, Z(3.6) + F[1] * .16); b.box(h ? 6.5 : .5, 1.78, h ? .5 : 6.5, 0x0c0d0e, X(3.6), 6.05, Z(3.6)); // 멀리서도 보이도록 크게
+      if (hasU(c, r, d)) W.uSigns.push([X(1.1) - F[0] * .3, 4.3, Z(1.1) - F[1] * .3, d]);
+      if (SIGCAM.has(c + ',' + r)) { b.box(.7, .5, .7, 0xf4f1e6, X(6.6), 7.6, Z(6.6)); at(x, z, 'glow').sph(.15, .15, .15, 0xff4236, X(6.6) - F[0] * .4, 7.6, Z(6.6) - F[1] * .4); }
+      ['r', 'y', 'l', 'g'].forEach((k, i) => { const q = 3.6 + (i - 1.5) * 1.56; lampPos.push([X(q) - F[0] * .3, 6.05, Z(q) - F[1] * .3, yawOf(d), 1.7]); W.lampRef.push([c, r, d, k]); });
       // 보행 신호등: 차량 진행 방향과 나란한 횡단보도용
       if (neighbor(c, r, (d + 1) % 4)) { const px = COLS[c] + F[0] * (RW + 2.8) + Q[0] * (RW + .7), pz = ROWS[r] + F[1] * (RW + 2.8) + Q[1] * (RW + .7), B = at(px, pz); B.cyl(.07, 2.9, 0x55585a, px, 1.45, pz); B.box(.34, .8, .34, 0x17191a, px, 2.9, pz); for (const [k, y] of [['pr', 3.08], ['pg', 2.72]]) { lampPos.push([px - F[0] * .19, y, pz - F[1] * .19, yawOf(d), .36]); W.lampRef.push([c, r, d, k]); } }
     }
@@ -444,7 +444,7 @@ function buildWorld(scene) {
 }
 
 function updateLamps() {
-  const C = { r: 0xff2a1c, y: 0xffb01e, l: 0x2dff8a, g: 0x2dff8a, pr: 0xff2a1c, pg: 0x2dff8a, off: 0x15181a };
+  const C = { r: 0xff2a1c, y: 0xffb01e, l: 0x2dff8a, g: 0x2dff8a, pr: 0xff2a1c, pg: 0x2dff8a, off: 0x24282b };
   for (const L of W.lampMesh) { let ch = false; L.ids.forEach((id, i) => { const [c, r, d, k] = W.lampRef[id], s = signal(c, r, d), walk = s === 'g' && signalLeft(c, r, d) > 1, on = k === 'pg' ? walk : k === 'pr' ? !walk : k === 'r' ? s === 'r' || s === 'l' : s === k; if (W.lampState[id] !== on) { W.lampState[id] = on; L.setColorAt(i, _col.set(on ? C[k] : C.off)); ch = true; } }); if (ch) L.instanceColor.needsUpdate = true; }
 }
 const LEAF = m => m === 3 || m === 4 ? 0xb9929a : m <= 2 || m === 12 ? 0x8a8478 : m >= 9 ? 0x9a6a2c : 0x51663a;

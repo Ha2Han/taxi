@@ -72,7 +72,7 @@ function driveCar(dt) {
         if (rel > 2.5) bump(rel, o); c.v *= .45; }
     }
   }
-  for (const p of T.peds) if (p.hop <= 0 && Math.abs(p.x - c.x) < 4 && Math.abs(p.z - c.z) < 4) { const dx = p.x - c.x, dz = p.z - c.z, f = dx * fx + dz * fz, l = dx * rx + dz * rz; if (Math.abs(f) < 2.6 && Math.abs(l) < 1.35 && a > 1.2) { p.hop = .7; p.hx = rx * Math.sign(l || 1) * 4 + fx * 3; p.hz = rz * Math.sign(l || 1) * 4 + fz * 3; c.v *= .3; G.shake = .3; SFX.bad(); p.stand = 0; startChase('보행자 사고', 30000, 20, { force: true, hit: true }); mood(-30, '사람 칠 뻔했잖아요!'); } }
+  for (const p of T.peds) if (p.hop <= 0 && Math.abs(p.x - c.x) < 4 && Math.abs(p.z - c.z) < 4) { const dx = p.x - c.x, dz = p.z - c.z, f = dx * fx + dz * fz, l = dx * rx + dz * rz; if (Math.abs(f) < 2.6 && Math.abs(l) < 1.35 && a > 1.2) { p.hop = .7; p.hx = rx * Math.sign(l || 1) * 4 + fx * 3; p.hz = rz * Math.sign(l || 1) * 4 + fz * 3; c.v *= .3; G.shake = .3; SFX.bad(); p.stand = 0; impact('hit', '보행자 사고', '경찰이 출동해요'); startChase('보행자 사고', 30000, 20, { force: true, hit: true }); mood(-30, '사람 칠 뻔했잖아요!'); } }
   S.fuel = Math.max(0, S.fuel - (a * .0062 + c.gas * .035) * k.fuel * dt);
   c.roll = lerp(c.roll, rate * a * .0035, Math.min(1, dt * 6)); c.pitch = lerp(c.pitch, (c.brk * (c.v > .5) * .022 - c.gas * .01), Math.min(1, dt * 7));
   if (c.brk > .85 && c.v > 9 && G.job && G.job.phase === 'ride' && !(G.roughT > 0)) { G.roughT = 4; mood(-6 * k.soft * TYPES[G.job.type].smooth, pick(TYPES[G.job.type].rough)); }
@@ -80,7 +80,7 @@ function driveCar(dt) {
   G.roughT -= dt;
 }
 function bump(p, other) {
-  G.shake = Math.min(.6, p * .05); if (G.bumpT > 0) return; G.bumpT = 1.6; SFX.crash();
+  G.shake = Math.min(.6, p * .05); if (G.bumpT > 0) return; buzz(Math.round(clamp(p * 35, 60, 400))); G.bumpT = 1.6; SFX.crash();
   G.S.hp = Math.max(0, G.S.hp - p * (other ? 1.3 : .9)); mood(-p * 1.8, '꺅! 조심 좀 하세요!');
   if (other && G.car.v > 1.5) { dirtyRecord('사고'); const m = Math.round(clamp(p * 1500, 3000, 30000) * (G.S.up.bbox ? .5 : 1) / 100) * 100; pay(m, 'fines'); toast(`접촉 사고, 합의금 ${won(m)}`, 'bad'); }
   if (G.S.hp <= 0) tow();
@@ -93,22 +93,26 @@ function rideRecord(stars) { // 무사고·무위반 연속 기록과 실기 심
   if (++S.exam.n >= CAREER.exam.rides) { S.exam = null; S.lic = 1; SFX.win(); modal('모범택시 심사 합격', '<p>모범택시 자격을 땄어요. 이제 정비소에서 검은 모범택시를 살 수 있고, 요금을 45% 더 받아요.</p>', [['좋아요']]); } else toast(`모범 심사 실기 ${S.exam.n}/${CAREER.exam.rides} 통과`, 'ok');
 }
 function fine(m, pt, why) {
-  pay(m, 'fines'); G.S.points += pt; dirtyRecord('위반'); toast(`${why}! 벌금 ${won(m)}${pt ? `, 벌점 ${pt}` : ''}`, 'bad'); flash('red');
+  pay(m, 'fines'); G.S.points += pt; (G.S.log = G.S.log || []).unshift({ d: `${G.S.month}/${G.S.day} ${clock()}`, why, m, pt }); G.S.log.length = Math.min(8, G.S.log.length); G.S.obey = 0; dirtyRecord('위반'); impact('fine', `벌금 ${won(m)}`, `${why}${pt ? `, 벌점 ${pt}` : ''}`); SFX.stamp(); flash('red');
+  if (G.S.points >= CFG.suspendPoint / 2 && G.S.points < CFG.suspendPoint) toast(`벌점 ${G.S.points}점. ${CFG.suspendPoint}점이면 면허가 정지돼요`, 'warn', 'pts');
   if (G.S.points >= CFG.suspendPoint) { G.S.points = 0; lostDay(1, '면허정지', '벌점 40점이 쌓여 면허가 하루 정지됐어요. 단속 카메라가 있는 교차로와 제한속도 표지를 살펴보세요.'); }
 }
-function violate(cam, why, m, pt, line) { mood(-6, line); if (cam) { SFX.flash(); fine(m, pt, why + ' 단속'); } else if (!startChase(why, m, pt)) toast(`${why}! 이번엔 안 걸렸어요`, 'warn'); }
+// 신호를 지키고 지나가면 쌓이고, 연속으로 지키면 벌점이 줄어든다
+function obey() { const S = G.S; S.obey = (S.obey || 0) + 1; if (S.obey % CFG.obeyGoal) return; if (S.points > 0) { S.points = Math.max(0, S.points - 5); toast(`신호 ${CFG.obeyGoal}번 연속 준수, 벌점 5점 감면`, 'ok', 'pts'); } else { S.money += 3000; toast(`신호 ${CFG.obeyGoal}번 연속 준수, 안전운전 보너스 3,000원`, 'ok', 'pts'); } SFX.coin(); }
+function violate(cam, why, m, pt, line) { mood(-10, line); G.S.obey = 0; { const T0 = G.S.today, k = Math.min(3, T0.sv || 0); T0.sv = (T0.sv || 0) + 1; if (k) { m += CFG.signalRepeat * k; why += ` ${k + 1}회째`; } } if (cam) { SFX.flash(); flash('cam'); } impact('sig', why, cam ? '단속 카메라에 찍혔어요' : ''); if (!startChase(why, m, pt, { force: true, cam })) toast(`${why}! 이번엔 안 걸렸어요`, 'warn'); }
 function rules(dt) {
   const c = G.car, S = G.S, L = locate(c.x, c.z); if (!L) { if (alleyAt(c.x, c.z, 1)) { G.at = G.eg = G.inNode = G.camPrev = null; G.slowV = 99; G.wrong = 0; G.limit = 30; } return; }
   G.at = L; const inside = L.node && Math.abs(c.x - COLS[L.c]) < RW && Math.abs(c.z - ROWS[L.r]) < RW;
   if (inside && !G.inNode) { const d = heading(); G.inNode = { c: L.c, r: L.r, d, sg: c.v > .5 ? signal(L.c, L.r, d) : 'g', slow: G.slowV }; G.eg = null; }
   else if (!inside && G.inNode) {
     const n = G.inNode, dx = c.x - COLS[n.c], dz = c.z - ROWS[n.r], out = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0), rel = (out - n.d + 4) % 4, sg = n.sg; G.inNode = null; G.slowV = 99;
-    if (isSignal(n.c, n.r) && c.v > 0) {
+    if (isSignal(n.c, n.r) && c.v > 0) { const sv = G.S.today.sv;
       const cam = SIGCAM.has(n.c + ',' + n.r);
       if (rel === 0 && (sg === 'r' || sg === 'l')) violate(cam, '신호위반', CFG.signalFine, CFG.signalPoint, '방금 빨간불 아니었어요?');
       else if (rel === 3 && (sg === 'r' || sg === 'g')) violate(cam, '좌회전 신호위반', CFG.signalFine, CFG.signalPoint, '화살표 신호에 돌아야죠!');
       else if (rel === 1 && (sg === 'r' || sg === 'l') && n.slow > 1.4) violate(cam, '우회전 일시정지 위반', 8000, 5, '빨간불엔 한 번 멈추고 우회전이에요.');
       else if (rel === 2 && !(hasU(n.c, n.r, n.d) && (sg === 'l' || sg === 'y'))) violate(cam, '유턴 위반', CFG.signalFine, CFG.signalPoint, '여기서 유턴해도 돼요?');
+      if (G.S.today.sv === sv) obey();
     }
   }
   if (!L.node) { // 도로 위 유턴과 일시정지 확인
@@ -123,11 +127,11 @@ function rules(dt) {
   if (!L.node) {
     const lim = limitOf(L.key); if (lim === 30 && G.limit !== 30) { toast('어린이보호구역, 시속 30 이하로 천천히', 'warn', 'zone'); SFX.beep(); } G.limit = lim; const m = L.s - L.len / 2, P = G.camPrev;
     if (SPEEDCAM.has(L.key)) {
-      if (P && P.k === L.key && P.m * m <= 0 && P.m !== m) { const over = Math.abs(c.v) * 3.6 - G.limit; if (over > 3) { SFX.flash(); const z = G.limit === 30 ? 2 : 1; fine((over > 40 ? 30000 : over > 20 ? 20000 : 10000) * z, (over > 40 ? 20 : over > 20 ? 10 : 5) * z, z === 2 ? '어린이보호구역 과속' : '과속 단속'); } }
+      if (P && P.k === L.key && P.m * m <= 0 && P.m !== m) { const over = Math.abs(c.v) * 3.6 - G.limit; if (over > 3) { SFX.flash(); flash('cam'); const z = G.limit === 30 ? 2 : 1, [, m1, p1] = CFG.speedTiers.find(t => over <= t[0]); mood(-8, '방금 카메라에 찍혔어요!'); fine(m1 * z, Math.min(40, p1 * z), `${z === 2 ? '보호구역 ' : ''}과속 ${Math.round(Math.abs(c.v) * 3.6)}km/h, 제한 ${G.limit}`); } }
       const d = heading(), ahead = L.type === 'h' ? (d === 1 ? -m : m) : (d === 2 ? -m : m);
       if (S.up.nav >= 2 && ahead > 0 && ahead < 48 && Math.abs(c.v) * 3.6 > G.limit && !(G.beepT > 0)) { G.beepT = 1.2; SFX.beep(); toast(`단속 카메라, 제한속도 ${G.limit}`, 'warn', 'cam'); }
     }
-    if (Math.abs(c.v) * 3.6 > lim + 20 && !(G.spdT > 0) && !G.chase) { G.spdT = 1; if (startChase('과속', 20000, 10, { see: 60 })) G.spdT = 12; }
+    if (Math.abs(c.v) * 3.6 > lim + 20 && !(G.spdT > 0) && !G.chase) { G.spdT = 1; { const t = CFG.speedTiers.find(t => Math.abs(c.v) * 3.6 - lim <= t[0]), z = lim === 30 ? 2 : 1; if (startChase(z === 2 ? '보호구역 과속' : '과속', t[1] * z, Math.min(40, t[2] * z), { see: 60 })) G.spdT = 12; } }
     G.camPrev = { k: L.key, m };
     const o = L.type === 'h' ? c.z - ROWS[L.r] : c.x - COLS[L.c], F = L.type === 'h' ? -Math.sin(c.yaw) : Math.cos(c.yaw);
     if (o * F < -1.2 && c.v > 4 && Math.abs(F) > .8) { if ((G.wrong = (G.wrong || 0) + dt) > 1.3) { G.wrong = -4; startChase('역주행', 20000, 15); toast('역주행 중! 오른쪽 차로로 돌아가세요', 'bad'); SFX.bad(); mood(-5, '기사님, 반대편이에요!'); } } else if (!(G.wrong < 0)) G.wrong = 0; if (G.wrong < 0) G.wrong += dt;
@@ -349,7 +353,7 @@ function view(dt) {
       G.cy = G.cy === undefined ? c.yaw : G.cy + angDiff(c.yaw - G.cy) * Math.min(1, dt * 3.5); const bx = Math.sin(G.cy), bz = Math.cos(G.cy), H = as > 1.2 ? 21 : 27; cam.fov = as > 1.2 ? 52 : 60;
       cam.position.set(c.x + bx * 9 + rand(-sh, sh) * 4, H, c.z + bz * 8 + rand(-sh, sh) * 4); cam.lookAt(c.x - bx * 2.5, 0, c.z - bz * 2.5);
     } else { G.cy = undefined; cam.fov = as > 1.25 ? 60 : lerp(84, 60, clamp((as - .5) / .75, 0, 1));
-      const e = _v.copy(EYE).applyAxisAngle(_s.set(0, 1, 0), c.yaw); cam.position.set(c.x + e.x + rand(-sh, sh), e.y + bob * .4 + rand(-sh, sh), c.z + e.z); cam.rotation.set(-c.pitch * .7 - (as < 1 ? .02 : .045), c.yaw - c.steer * .07, -c.roll * .5, 'YXZ'); }
+      const e = _v.copy(EYE).applyAxisAngle(_s.set(0, 1, 0), c.yaw); cam.position.set(c.x + e.x + rand(-sh, sh), e.y + bob * .4 + rand(-sh, sh), c.z + e.z); G.look = lerp(G.look || 0, G.chase && G.chase.ar ? .8 : 0, Math.min(1, dt * 4)); cam.rotation.set(-c.pitch * .7 - (as < 1 ? .02 : .045), c.yaw - c.steer * .07 + G.look, -c.roll * .5, 'YXZ'); }
     C.spin.rotation.z = -c.steer * 1.7; C.head.rotation.x = Math.sin(G.time * 7) * .12 * Math.min(1, v / 5) + c.brk * .2;
     if (!top && !G.paused) drawNav(dt); const J = G.job; drawMeter(J && J.phase === 'ride' ? J.fare || CFG.baseFare : 0, J && J.phase === 'ride', v * 3.6, G.limit || 50, G.S.gearR || G.input.rev ? 'R' : 'D', G.time);
   }
@@ -369,8 +373,9 @@ function renderAll(dt) {
   audioTick(Math.abs(G.car.v), G.car.gas, G.mode === 'drive' && !G.paused, G.S.weather); const r = G.r;
   if (G.mode === 'home') { r.render(H.scene, H.cam); return; }
   view(G.paused ? 0 : dt);
-  if (G.mode === 'drive' && !G.top && G.mirrorOn && frame % (G.low ? 3 : 2) === 0) { C.mirror.visible = false; const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(C.rt); r.render(G.scene, C.mcam); r.setRenderTarget(null); r.shadowMap.autoUpdate = sh; C.mirror.visible = true; }
-  r.render(G.scene, G.cam);
+  const rear = G.chase && !G.chase.ar && G.mode === 'drive' && !G.top; if (rear && frame % 2 === 0) rearShot(r);
+  else if (G.mode === 'drive' && !G.top && G.mirrorOn && frame % (G.low ? 3 : 2) === 0) { C.mirror.visible = false; const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(C.rt); r.render(G.scene, C.mcam); r.setRenderTarget(null); r.shadowMap.autoUpdate = sh; C.mirror.visible = true; }
+  r.render(G.scene, G.cam); if (rear) rearDraw(r);
 }
 function resize() { G.r.setSize(innerWidth, innerHeight, false); }
 function boot() {
@@ -385,6 +390,7 @@ function boot() {
   G.sky.material.uniforms.n.value = W.noise;
   G.beacon = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 9, 28, 1, true), new THREE.MeshBasicMaterial({ map: canvasTex(4, 64, x => { const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.6)'); x.fillStyle = g; x.fillRect(0, 0, 4, 64); }), color: 0xffb31e, defines: { NOGRADE: 1 }, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false })); G.beacon.geometry.translate(0, 4.5, 0); G.beacon.visible = false; s.add(G.beacon);
   const sh = new THREE.Shape(); sh.moveTo(-1.1, -.9); sh.lineTo(0, .5); sh.lineTo(1.1, -.9); sh.lineTo(1.1, 0); sh.lineTo(0, 1.4); sh.lineTo(-1.1, 0); G.chev = new THREE.InstancedMesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x35e0a0, defines: { NOGRADE: 1 }, transparent: true, opacity: .8, depthWrite: false }), 16); G.chev.frustumCulled = false; s.add(G.chev);
+  G.stopBar = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff2a1c, defines: { NOGRADE: 1 }, transparent: true, opacity: .85, depthWrite: false })); G.stopBar.visible = false; s.add(G.stopBar);
   const rp = []; for (let i = 0; i < (G.low ? 260 : 600); i++) { const a = rand(TAU), d = rand(3.2, 22), y = rand(12); rp.push(Math.cos(a) * d, y, Math.sin(a) * d, Math.cos(a) * d, y + .5, Math.sin(a) * d); } const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); G.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xe6f2fa, transparent: true, opacity: .6 })); G.rain.frustumCulled = false; s.add(G.rain);
   placeCar({ x: 60, z: -240, dir: 0 }); initActors(G.low); resetActors(); initUI(); resize(); addEventListener('resize', resize); showMode(); requestAnimationFrame(loop);
 }

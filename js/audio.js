@@ -1,5 +1,8 @@
 // 효과음과 배경음악. 모두 코드로 만든 소리라 음원 파일이 없다.
-const A = { ctx: null, on: true, music: true };
+const A = { ctx: null, on: true, music: true, vib: true };
+// 진동: 안드로이드 크롬 등에서만 된다. 아이폰 사파리는 웹 진동을 지원하지 않아 화면 흔들림이 대신한다.
+const canBuzz = typeof navigator.vibrate === 'function';
+function buzz(p) { if (!A.vib || !canBuzz || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return; try { navigator.vibrate(p); } catch (e) {} }
 function audioStart() {
   if (A.ctx) { A.ctx.state === 'suspended' && A.ctx.resume().catch(() => {}); return; }
   try {
@@ -20,7 +23,7 @@ const SFX = {
   tap: () => tone(620, .07, 'triangle', .12), call: () => [784, 988, 1175].forEach((f, i) => tone(f, .16, 'triangle', .16, i * .11)), coin: () => { tone(988, .09, 'square', .07); tone(1319, .3, 'square', .07, .09); },
   door: () => burst(.16, .5, 380), crash: () => { burst(.4, .8, 900); tone(110, .3, 'sawtooth', .14, 0, 45); }, flash: () => { burst(.07, .5, 6000); tone(1900, .1, 'square', .06, .05); tone(420, .4, 'sawtooth', .09, .14); },
   horn: () => { tone(392, .38, 'square', .08); tone(494, .38, 'square', .08); }, bad: () => { tone(300, .18, 'triangle', .18); tone(210, .3, 'triangle', .18, .15); }, beep: () => { tone(1500, .07, 'square', .05); tone(1500, .07, 'square', .05, .14); },
-  puke: () => { burst(.5, .6, 500); tone(150, .5, 'sawtooth', .07, 0, 70); burst(.9, .3, 1400); }, siren: () => [0, 1, 2, 3].forEach(i => tone(i % 2 ? 660 : 880, .3, 'square', .06, i * .3)),
+  stamp: () => { burst(.12, .9, 700); tone(90, .25, 'sine', .3, 0, 45); tone(300, .18, 'triangle', .14, .12); tone(210, .3, 'triangle', .14, .27); }, puke: () => { burst(.5, .6, 500); tone(150, .5, 'sawtooth', .07, 0, 70); burst(.9, .3, 1400); }, siren: () => [0, 1, 2, 3].forEach(i => tone(i % 2 ? 660 : 880, .3, 'square', .06, i * .3)),
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .28, 'triangle', .17, i * .14)), sleep: () => [659, 587, 494, 392].forEach((f, i) => tone(f, .5, 'sine', .14, i * .28)),
 };
 const CHORD = [[220, 262, 330, 392], [175, 220, 262, 330], [262, 330, 392, 494], [196, 247, 294, 349]], MEL = [659, 784, 880, 784, 659, 587, 523, 587, 659, 523, 440, 523, 587, 494, 392, 494];
