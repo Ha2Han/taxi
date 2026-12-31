@@ -183,3 +183,11 @@ ul,ol{list-style:none;padding:0}
 @media(orientation:portrait){.chase #mid{top:calc(190px + var(--t))}}
 @media(orientation:portrait){#low{bottom:calc(220px + var(--b))}}
 #receipt{width:min(290px,100%);padding:7px 14px 9px;font-size:14px}#receipt .big{font-weight:400;font-size:22px}#receipt .stars{font-size:18px;color:#f2a900}
+
+/* 방향지시등, 정속, 라디오 */
+.sg{display:flex;gap:6px}#lt .sg button{flex:1;min-width:42px}#sl.on,#sr.on{background:#1f9a4a;color:#fff;animation:sgb .8s steps(1) infinite}@keyframes sgb{50%{background:#15181ac8}}#rad.off{opacity:.5}
+#ped .sg button{min-height:44px;height:44px;background:#15181ac8;border:2px solid #ffffff50;font-size:15px}#ped #cru{width:60px}#ped #rev{width:38px}#ped #cru.on{background:#1f9a4a}#brk{width:104px}
+@media(orientation:portrait){#lt .rr{gap:6px}#lt .rr button{padding:6px 9px}#view{white-space:nowrap}#ped #cru{width:58px}#ped #rev{width:36px}#brk{width:100px}}
+#lt .rr button{white-space:nowrap}
+.seat #speed{display:none}#mid #say{justify-self:center;margin:0}
+@media(orientation:portrait){.seat #low{bottom:calc(290px + var(--b))}}

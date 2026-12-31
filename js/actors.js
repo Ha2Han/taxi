@@ -146,7 +146,7 @@ function drawShade() {
 function initActors(low) {
   const cols = [0xc9cac6, 0xc9cac6, 0x1d1f21, 0x1d1f21, 0x7d8285, 0x9da1a2, 0x4a4e51, 0x25344a, 0x5a2420, 0x57564a];
   for (let i = 0; i < (low ? 32 : 42); i++) { const k = weighted([['sedan', 6], ['suv', 3], ['truck', 1.5], ['bus', 1.5]]); T.cars.push(new Traffic(k, k === 'bus' ? pick([0x23508a, 0x2d6a42]) : pick(cols))); }
-  for (let i = 0; i < (low ? 6 : 8); i++) T.cars.push(new Traffic('moto', pick([0x7a2420, 0x24262a, 0x2a3f66, 0xb9bab6]))); for (let i = 0; i < 3; i++) { const p = new Traffic('police', 0xd9dad6); blink(lightBar(p.mesh), false); T.cars.push(p); }
+  for (let i = 0; i < (low ? 4 : 5); i++) T.cars.push(new Traffic('moto', pick([0x7a2420, 0x24262a, 0x2a3f66, 0xb9bab6]))); for (let i = 0; i < 3; i++) { const p = new Traffic('police', 0xd9dad6); blink(lightBar(p.mesh), false); T.cars.push(p); }
   G.S.rivals.slice(0, 5).forEach((r, i) => T.cars.push(new Traffic('taxi', [0xb8621f, 0xa9adad, 0xc9cac6, 0xb8621f, 0x1d1f21][i], r)));
   buildShade(); buildCrowd(low ? 100 : 160); initPolice();
 }

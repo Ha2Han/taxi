@@ -1,6 +1,6 @@
 // 게임 조정값. 가격이나 난이도는 이 파일만 고치면 된다.
 const CFG = {
-  minPerSec: 1.1,        // 실제 1초 = 게임 1.1분
+  minPerSec: .9,         // 실제 1초 = 게임 0.9분
   kmh: 4.8,              // 실제 이동 1m/s를 시속 몇 km로 보여줄지. 클수록 같은 숫자에서 천천히 움직인다
   accel: .7,             // 가속 느긋함(1이면 차 성능 그대로)
   daysPerMonth: 5,
@@ -8,7 +8,7 @@ const CFG = {
   kmPerUnit: 0.018,      // 맵 1m = 표시 거리 18m
   baseFare: 4800, baseKm: 1.6, wonPerKm: 1700,
   dailyCost: 5000,
-  fatiguePerHour: 4.2,
+  fatiguePerHour: 4,
   signalFine: 15000, signalPoint: 15,
   wind: 10, unwind: 14, // 핸들이 따라가는 속도. 클수록 즉각적이고 작을수록 부드럽다
   suspendPoint: 40,
@@ -33,7 +33,7 @@ const RIVALS = [
 // 회사(실제 업계 구조를 단순화한 가상의 회사). cut 요금에서 떼는 비율, base 하루 기본급, daily 하루 고정비,
 // fuel·fix 내가 내는 비율, call 콜 간격 배수, steal 경쟁 기사가 콜을 채갈 확률
 const COMPANIES = {
-  corp: { n: '한빛운수', t: '법인택시', cut: .35, base: 20000, daily: 0, fuel: .3, fix: .5, call: 1, steal: .5, money: 50000, up: {}, good: ['하루 3명만 태우면 기본급 20,000원', '연료비 70%, 수리비 50% 회사 부담'], bad: ['요금의 35%를 회사에 납입', '월 순위 7위 이하 두 번이면 해고'] },
+  corp: { n: '한빛운수', t: '법인택시', cut: .35, base: 20000, daily: 0, fuel: .3, fix: .5, call: 1, steal: .5, money: 50000, up: {}, good: ['하루 2명만 태우면 기본급 20,000원', '연료비 70%, 수리비 50% 회사 부담'], bad: ['요금의 35%를 회사에 납입', '월 순위 7위 이하 두 번이면 해고'] },
   plat: { n: '콜나래', t: '플랫폼 가맹', cut: .2, base: 0, daily: 0, fuel: 1, fix: 1, call: .6, steal: .2, money: 50000, up: { nav: 1, call: 1 }, good: ['콜이 훨씬 자주 오고 덜 뺏김', '내비와 콜 단말기 1단계 제공'], bad: ['호객 손님까지 모든 요금에 수수료 20%', '기본급 없음, 연료비와 수리비 본인 부담'] },
   own:  { n: '한강 개인조합', t: '개인택시', cut: 0, base: 0, daily: 10000, fuel: 1, fix: 1, call: 1, steal: .5, money: 20000, up: {}, good: ['요금과 팁이 전부 내 수입', '순위가 낮아도 해고되지 않음'], bad: ['매일 차량 할부 10,000원', '초기 자금이 적고 모든 비용 본인 부담'] },
 };
@@ -165,7 +165,7 @@ const SHOP_SIGNS = ['치킨', '약국', '노래방', '편의점', '김밥', 'PC�
 
 // 오늘의 목표: 하루에 두 개
 const MISSIONS = [
-  { k: 'trip', n: '손님 태우기', goal: 4, rw: 10000 }, { k: 'tout', n: '호객 성공', goal: 2, rw: 12000 }, { k: 'five', n: '별 5개 받기', goal: 3, rw: 12000 },
+  { k: 'trip', n: '손님 태우기', goal: 3, rw: 10000 }, { k: 'tout', n: '호객 성공', goal: 2, rw: 12000 }, { k: 'five', n: '별 5개 받기', goal: 2, rw: 12000 },
   { k: 'hot', n: '번화가에서 태우기', goal: 2, rw: 10000 }, { k: 'call', n: '콜 완료', goal: 2, rw: 10000 }, { k: 'drunk', n: '취객 무사히 모시기', goal: 1, rw: 15000 },
 ];
 const SURGE_WHY = { day: ['세일 행사', '팬 사인회', '플리마켓', '벚꽃 구경 인파'], night: ['콘서트 종료', '회식 끝', '클럽 행사', '야시장'] };

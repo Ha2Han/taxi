@@ -35,19 +35,19 @@ G.car = { x: 0, z: 0, yaw: 0, v: 0, steer: 0, gas: 0, brk: 0, rev: 0, roll: 0, p
 function placeCar(stop) { Object.assign(G.car, { x: stop.x, z: stop.z, yaw: yawOf(stop.dir), v: 0, steer: 0, yr: 0, gas: 0, brk: 0, rev: 0 }); G.inNode = null; G.camPrev = null; }
 const heading = () => ((Math.round(-G.car.yaw / (Math.PI / 2)) % 4) + 4) % 4;
 function driveCar(dt) {
-  const c = G.car, I = G.input, k = spec(), S = G.S;
+  const c = G.car, I = G.input, k = spec(), S = G.S, v0 = c.v, pull = gearbox(dt);
   let st = I.pad !== null ? I.pad : I.r - I.l;
   if (S.fatigue > 78) st = clamp(st + Math.sin(G.time * .9) * Math.sin(G.time * 2.3) * (S.fatigue - 78) * .012, -1, 1); // 졸음운전
   if (G.shove) st = clamp(st + Math.sin(G.time * 5) * G.shove, -1, 1); // 난동으로 핸들이 흔들림
-  { const back = Math.abs(st) < Math.abs(c.steer) || st * c.steer < 0, k = (back ? CFG.unwind : CFG.wind) * (I.pad === null ? .55 : 1); c.steer += (st - c.steer) * (1 - Math.exp(-k * dt)); if (Math.abs(st - c.steer) < .004) c.steer = st; } // 끝에 가까울수록 천천히 멈춰 부드럽다
-  const gas = I.gas && S.fuel > 0 ? 1 : 0; c.gas += clamp(gas - c.gas, -dt * 6, dt * 3); c.brk += clamp(I.brake - c.brk, -dt * 8, dt * 1.5);
+  { const back = Math.abs(st) < Math.abs(c.steer) || st * c.steer < 0, k = (back ? CFG.unwind : CFG.wind) * (I.pad === null ? .55 : 1) / (1 + Math.abs(c.v) * .045); c.steer += (st - c.steer) * (1 - Math.exp(-k * dt)); if (Math.abs(st - c.steer) < .004) c.steer = st; } // 끝에 가까울수록 천천히 멈춰 부드럽다
+  const gas = I.gas && S.fuel > 0 ? 1 : 0; c.gas += clamp(gas - c.gas, -dt * 4, dt * 1.7); c.brk += clamp(I.brake - c.brk, -dt * 6, dt * 1.15);
   const rv = I.rev || S.gearR ? -1 : 1; // 기어: 후진이면 엑셀이 뒤로 간다
-  if (I.brake && !I.gas) c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - k.brake * (.35 + c.brk * .75) * dt);
+  if (cruiseStep(dt)) { /* 정속 주행 */ } else if (I.brake && !I.gas) c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - k.brake * (.18 + c.brk * .68) * dt);
   else if (c.gas > 0 && c.v * rv < 0) c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - 9 * dt);
-  else if (c.gas > 0) c.v += rv * k.acc * c.gas * (rv < 0 ? .7 * Math.max(0, 1 - Math.abs(c.v) / 5.5) : Math.max(0, 1 - (c.v / k.top) ** 2)) * dt;
-  else c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - (1.3 + Math.abs(c.v) * .06) * dt);
+  else if (c.gas > 0) c.v += rv * k.acc * pull * c.gas * (rv < 0 ? .7 * Math.max(0, 1 - Math.abs(c.v) / 5.5) : Math.max(0, 1 - (c.v / k.top) ** 2)) * dt;
+  else c.v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - (.55 + Math.abs(c.v) * .055) * dt);
   const a = Math.abs(c.v), s = c.steer, sg = Math.sign(s), want = Math.min(a / 2.7 * Math.tan(.72 * Math.abs(s)), a > .5 ? k.grip * Math.abs(s) / a : 9) * sg * Math.sign(c.v);
-  const rate = c.yr = (c.yr || 0) + (want - (c.yr || 0)) * (1 - Math.exp(-12 * dt)); c.yaw -= rate * dt; // 꺾임을 부드럽게 잇는다
+  const rate = c.yr = (c.yr || 0) + (want - (c.yr || 0)) * (1 - Math.exp(-8 * dt)); c.yaw -= rate * dt; // 꺾임을 부드럽게 잇는다
   if (Math.abs(st) < .06 && a > 2) { const ax = Math.round(c.yaw / (Math.PI / 2)) * Math.PI / 2, d = angDiff(ax - c.yaw); if (Math.abs(d) < .5) c.yaw += d * Math.min(1, dt * 3.6);
     const L = G.at; if (L && !L.node && Math.abs(d) < .2 && !S.gearR && !G.chase) { const h = heading(), Q = DIRS[(h + 1) % 4]; if ((h % 2 === 1) === (L.type === 'h')) { const lat = L.type === 'h' ? (c.z - ROWS[L.r]) * Q[1] : (c.x - COLS[L.c]) * Q[0]; if (lat > .6) { const m = clamp((lat > 3.5 ? LANE[1] : LANE[0]) - lat, -.8, .8) * dt * .9; c.x += Q[0] * m; c.z += Q[1] * m; } } } } // 방향과 차로 가운데를 잡아 주는 보조
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw); c.x += fx * c.v * dt; c.z += fz * c.v * dt;
@@ -75,7 +75,7 @@ function driveCar(dt) {
   }
   for (const p of T.peds) if (p.hop <= 0 && Math.abs(p.x - c.x) < 4 && Math.abs(p.z - c.z) < 4) { const dx = p.x - c.x, dz = p.z - c.z, f = dx * fx + dz * fz, l = dx * rx + dz * rz; if (Math.abs(f) < 2.6 && Math.abs(l) < 1.35 && a > 1.2) { p.hop = .7; p.hx = rx * Math.sign(l || 1) * 4 + fx * 3; p.hz = rz * Math.sign(l || 1) * 4 + fz * 3; c.v *= .3; G.shake = .3; SFX.bad(); p.stand = 0; impact('hit', '보행자 사고', '경찰이 출동해요'); startChase('보행자 사고', 30000, 20, { force: true, hit: true }); mood(-30, '사람 칠 뻔했잖아요!'); } }
   S.fuel = Math.max(0, S.fuel - (a * .0062 + c.gas * .035) * k.fuel * dt);
-  c.roll = lerp(c.roll, rate * a * .0035, Math.min(1, dt * 6)); c.pitch = lerp(c.pitch, (c.brk * (c.v > .5) * .022 - c.gas * .01), Math.min(1, dt * 7));
+  sway(dt, rate, v0);
   if (c.brk > .85 && c.v > 9 && G.job && G.job.phase === 'ride' && !(G.roughT > 0)) { G.roughT = 4; mood(-6 * k.soft * TYPES[G.job.type].smooth, pick(TYPES[G.job.type].rough)); }
   if (Math.abs(rate * a) > 7.6 && G.job && G.job.phase === 'ride' && !(G.roughT > 0)) { G.roughT = 4; mood(-4 * k.soft * TYPES[G.job.type].smooth, '코너가 너무 급해요!'); }
   G.roughT -= dt;
@@ -141,7 +141,7 @@ function rules(dt) {
 
 // ---- 손님 ----
 const pickType = () => weighted(Object.entries(TYPES).map(([k, t]) => [k, (hour() >= 20.5 || hour() < 4) && t.night ? t.night : t.w]).filter(e => e[1]));
-function pickDest(x, z, long) { let best = null; for (let i = 0; i < 12; i++) { const p = pick(PLACES), D = Math.abs(p.x - x) + Math.abs(p.z - z); if (D < (long ? 430 : 160)) continue; if (long || D < 370 || i > 9) return p; best = p; } return best || PLACES.find(p => hyp(p.x - x, p.z - z) > 160); }
+function pickDest(x, z, long) { let best = null; for (let i = 0; i < 12; i++) { const p = pick(PLACES), D = Math.abs(p.x - x) + Math.abs(p.z - z); if (D < (long ? 560 : 260)) continue; if (long || D < 640 || i > 9) return p; best = p; } return best || PLACES.find(p => hyp(p.x - x, p.z - z) > 160); }
 function newCust(o) { const c = { type: pickType(), wait: rand(50, 95), ph: rand(9), ...o }; if (!c.g) { c.g = makeChar(TYPES[c.type].look); G.scene.add(c.g); } c.g.position.set(c.px, .15, c.pz); c.g.rotation.y = Math.atan2(c.R[0], c.R[1]); c.tag = labelSprite(TYPES[c.type].n + (c.call ? ' 콜' : ''), hex(PCOL[c.type]), '#fff', 1.1); c.tag.position.set(c.px, 3, c.pz); G.scene.add(c.tag); return c; }
 function dropCust(c) { G.scene.remove(c.g); freeSprite(c.tag); c.tag = null; G.hail = G.hail.filter(h => h !== c); }
 function spawnHailer(r0 = 70, r1 = 240) {
@@ -182,7 +182,7 @@ function updateJob(dt) {
     if (walkTo(cu, x, z, dt) || J.t > 4) {
       SFX.door(); const g = cu.g; G.scene.remove(g); C.inner.add(g); g.position.set(.42, SEATY, 1.28); g.rotation.set(0, 0, 0); g.scale.setScalar(.82); g.userData.legs.forEach(l => l.visible = false);
       const r = findRoute(c.x, c.z, heading(), J.dest), len = r ? r.len : 300;
-      Object.assign(J, { phase: 'ride', t: 0, est: len, run: 0, limit: 40 + len / 4.4, sat: clamp(76 + spec().comfort * .4 + (G.S.deco.flower ? 3 : 0) + (J.disc ? 4 : 0) + (G.S.fresh > 0 ? 8 : 0) - (G.S.dirty ? 24 : 0), 0, 100), talkAt: Math.random() < .7 ? rand(.25, .5) * len / 8 : -1 }); G.routeT = 0;
+      Object.assign(J, { phase: 'ride', t: 0, est: len, run: 0, limit: 60 + len / 3.4, sat: clamp(76 + spec().comfort * .4 + (G.S.deco.flower ? 3 : 0) + (J.disc ? 4 : 0) + (G.S.fresh > 0 ? 8 : 0) - (G.S.dirty ? 24 : 0), 0, 100), talkAt: Math.random() < .7 ? rand(.25, .5) * len / 8 : -1 }); G.routeT = 0;
       if (G.S.fresh > 0) G.S.fresh--; if (J.type === 'drunk') { J.evAt = Math.random() < .7 ? rand(8, Math.max(12, len / 14)) : 1e9; J.talkAt = -1; }
       say(G.S.dirty ? '윽, 이게 무슨 냄새예요?' : pick(ty.hi)); toast(`${J.dest.n}까지 가주세요`, 'ok'); setBeacon(J.dest);
     }
@@ -275,7 +275,7 @@ function life(dt) {
   if (S.money < CFG.bankrupt) return gameOver('파산', '빚이 20만 원을 넘어 더는 택시를 몰 수 없게 됐어요.');
   if (S.T >= 1740) { toast('해가 뜨기 전에 집으로 돌아왔어요', 'warn'); goHome(); }
 }
-function clearStreet() { chaseOff(); G.shove = 0; G.surge = null; G.surgeT = 35; G.guide = false; G.S.gearR = 0; if (G.job) { if (G.job.cust.g.parent) G.job.cust.g.parent.remove(G.job.cust.g); freeSprite(G.job.cust.tag); } for (const c of [...G.hail]) dropCust(c); for (const f of G.fx) G.scene.remove(f.c.g); G.fx = []; G.job = null; clearOffer(); clearChoice(); G.route = null; setBeacon(null); say(''); }
+function clearStreet() { D.cruise = D.sig = 0; chaseOff(); G.shove = 0; G.surge = null; G.surgeT = 35; G.guide = false; G.S.gearR = 0; if (G.job) { if (G.job.cust.g.parent) G.job.cust.g.parent.remove(G.job.cust.g); freeSprite(G.job.cust.tag); } for (const c of [...G.hail]) dropCust(c); for (const f of G.fx) G.scene.remove(f.c.g); G.fx = []; G.job = null; clearOffer(); clearChoice(); G.route = null; setBeacon(null); say(''); }
 function tow() { pay(CFG.tow, 'fines'); G.S.hp = 60; toast('차가 멈춰 견인됐어요', 'bad'); goHome(`차량이 크게 부서져 견인됐어요. 견인·수리비 ${won(CFG.tow)}.`); }
 function startShift() { G.mode = 'drive'; clearStreet(); placeCar(HOME); resetActors(); dressCockpit(G.S); for (let i = 0; i < 4; i++) spawnHailer(40, 200); G.callT = 5; resetInput(); showMode(); if (G.S.tut !== 2) { G.S.tut = 2; tutorial(); } save(); }
 function enterHome() { G.mode = 'home'; resetInput(); const n = hour() > 18.5 || hour() < 6; dressHome(G.S, n); setMyLook(G.S); H.me.position.set(n ? 2.8 : -1.5, 0, n ? 1.1 : -.4); H.goal = null; showMode(); }
@@ -291,7 +291,7 @@ function rest(h, T, next) {
 }
 const comfort = () => HOMES[G.S.home].comfort + (G.S.furn.bed3 ? FURN.bed3.comfort : G.S.furn.bed2 ? FURN.bed2.comfort : 0) + Object.keys(G.S.furn).filter(k => !k.startsWith('bed')).reduce((s, k) => s + FURN[k].comfort, 0);
 const weatherName = () => G.S.weather ? (G.S.month <= 2 || G.S.month === 12 ? '눈' : '비') : '맑음';
-const dayPay = () => G.S.today.trips >= 3 ? co().base : 0; // 법인 기본급은 하루 3명부터
+const dayPay = () => G.S.today.trips >= 2 ? co().base : 0; // 법인 기본급은 하루 2명부터
 function nextDay() { G.S.points = Math.max(0, (G.S.points || 0) - 5);
   const S = G.S; for (const r of S.rivals) { r.done += r.plan + r.bonus; r.bonus = 0; r.plan = 0; } S.money += dayPay() - co().daily - CFG.dailyCost; S.today = newToday(); S.drinks = 0; S.ate = -999; S.day++; S.weather = Math.random() < .3 ? 1 : 0; S.T = 0;
   if (S.day > CFG.daysPerMonth) monthEnd(); planRivals(S);
@@ -332,7 +332,7 @@ function chevrons() {
 function step(dt) { // 게임 논리 한 스텝
   G.time += dt; if (G.mode === 'home') { const I = G.input; updateHome(dt, I.r - I.l, I.brake - I.gas, G.time); return; }
   SIG.t += dt;
-  if (G.mode === 'drive') { driveCar(dt); rules(dt); updateHail(dt); updateJob(dt); if (G.mode !== 'drive') return; updateCalls(dt); life(dt); if (G.mode !== 'drive') return; routeTick(dt);
+  if (G.mode === 'drive') { driveCar(dt); sigStep(dt); rules(dt); updateHail(dt); updateJob(dt); if (G.mode !== 'drive') return; updateCalls(dt); life(dt); if (G.mode !== 'drive') return; routeTick(dt);
     for (const f of [...G.fx]) { const F = DIRS[f.d], p = f.c.g.position; f.t -= dt; walkTo(f.c, p.x + F[0], p.z + F[1], dt, 1.6); if (f.t < 0) { G.scene.remove(f.c.g); G.fx = G.fx.filter(q => q !== f); } }
     G.prompt = Math.abs(G.car.v) < 1 ? SERVICES.find(s => hyp(s.x - G.car.x, s.z - G.car.z) < 10) || null : null; tickChoice(dt); }
   for (const c of T.cars) c.update(dt); for (const p of T.peds) p.update(dt); crowdTick(dt); jamTick(dt); if (G.mode === 'drive') policeTick(dt); if (G.guide && G.prompt && G.prompt === G.beaconAt) endGuide();
@@ -354,9 +354,9 @@ function view(dt) {
       G.cy = G.cy === undefined ? c.yaw : G.cy + angDiff(c.yaw - G.cy) * Math.min(1, dt * 3.5); const bx = Math.sin(G.cy), bz = Math.cos(G.cy), H = as > 1.2 ? 21 : 27; cam.fov = as > 1.2 ? 52 : 60;
       cam.position.set(c.x + bx * 9 + rand(-sh, sh) * 4, H, c.z + bz * 8 + rand(-sh, sh) * 4); cam.lookAt(c.x - bx * 2.5, 0, c.z - bz * 2.5);
     } else { G.cy = undefined; cam.fov = as > 1.25 ? 60 : lerp(84, 60, clamp((as - .5) / .75, 0, 1));
-      const e = _v.copy(EYE).applyAxisAngle(_s.set(0, 1, 0), c.yaw); cam.position.set(c.x + e.x + rand(-sh, sh), e.y + bob * .4 + rand(-sh, sh), c.z + e.z); G.look = lerp(G.look || 0, G.chase && G.chase.ar ? .8 : 0, Math.min(1, dt * 4)); cam.rotation.set(-c.pitch * .7 - (as < 1 ? .02 : .045), c.yaw - c.steer * .07 + G.look, -c.roll * .5, 'YXZ'); }
+      const e = _v.copy(EYE).applyAxisAngle(_s.set(0, 1, 0), c.yaw); cam.position.set(c.x + e.x + rand(-sh, sh), e.y + bob * .4 + rand(-sh, sh), c.z + e.z); G.look = lerp(G.look || 0, G.chase && G.chase.ar ? .8 : 0, Math.min(1, dt * 4)); cam.rotation.set(-c.pitch * .7 - (as < 1 ? .02 : .045), c.yaw - c.steer * .07 + G.look + D.look, -c.roll * .5, 'YXZ'); }
     C.spin.rotation.z = -c.steer * 1.1; (G.whl || (G.whl = document.getElementById('whl'))).style.transform = `rotate(${(c.steer * 120).toFixed(1)}deg)`; C.head.rotation.x = Math.sin(G.time * 7) * .12 * Math.min(1, v / 5) + c.brk * .2;
-    if (!top && !G.paused) drawNav(dt); const J = G.job; drawMeter(J && J.phase === 'ride' ? J.fare || CFG.baseFare : 0, J && J.phase === 'ride', v * CFG.kmh, G.limit || 50, G.S.gearR || G.input.rev ? 'R' : 'D', G.time);
+    viewDrive(dt, top); if (!top && !G.paused) drawNav(dt); const J = G.job; drawMeter(J && J.phase === 'ride' ? J.fare || CFG.baseFare : 0, J && J.phase === 'ride', v * CFG.kmh, G.limit || 50, G.S.gearR || G.input.rev ? 'R' : 'D' + (D.gear + 1), G.time);
   }
   cam.updateProjectionMatrix(); G.sky.position.copy(cam.position); G.sky.material.uniforms.t.value = G.time;
   const sx = G.mode === 'title' ? 60 : c.x - Math.sin(c.yaw) * 25, sz = G.mode === 'title' ? -140 : c.z - Math.cos(c.yaw) * 25; G.sun.position.set(sx + G.sunDir[0], G.sunDir[1], sz + G.sunDir[2]); G.sun.target.position.set(sx, 0, sz);
@@ -375,7 +375,7 @@ function renderAll(dt) {
   if (G.mode === 'home') { r.render(H.scene, H.cam); return; }
   view(G.paused ? 0 : dt);
   const rear = G.chase && !G.chase.ar && G.mode === 'drive' && !G.top; if (rear && frame % 2 === 0) rearShot(r);
-  else if (G.mode === 'drive' && !G.top && G.mirrorOn && frame % (G.low ? 3 : 2) === 0) { C.mirror.visible = false; const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(C.rt); r.render(G.scene, C.mcam); r.setRenderTarget(null); r.shadowMap.autoUpdate = sh; C.mirror.visible = true; }
+  else if (G.mode === 'drive' && !G.top && G.mirrorOn && frame % (G.low ? 3 : 2) === 0) { C.mirror.visible = D.side.visible = false; const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(C.rt); r.render(G.scene, C.mcam); r.setRenderTarget(null); r.shadowMap.autoUpdate = sh; C.mirror.visible = true; D.side.visible = G.mirrorOn; }
   r.render(G.scene, G.cam); if (rear) rearDraw(r);
 }
 function resize() { G.r.setSize(innerWidth, innerHeight, false); }
@@ -387,11 +387,11 @@ function boot() {
   G.sky = new THREE.Mesh(new THREE.SphereGeometry(1400, 24, 14), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, cc: { value: new THREE.Color() }, s: { value: new THREE.Vector3(0, 1, 0) }, sg: { value: 1 }, w: { value: .5 }, t: { value: 0 }, n: { value: null } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform vec3 a,b,cc,s; uniform float sg,w,t; uniform sampler2D n; varying vec3 d;
       void main(){ vec3 p=normalize(d); float h=max(p.y,0.); vec3 c=mix(b,a,smoothstep(0.,.42,h)); vec2 q=p.xz/(h+.16)*.1; float k=texture2D(n,q+t*.0012).r*.62+texture2D(n,q*2.7-t*.002).b*.38; c=mix(c,cc,smoothstep(.62-w*.25,.8,k)*smoothstep(.02,.2,h)*.75); float g=max(dot(p,s),0.); c+=sg*vec3(1.,.8,.5)*(pow(g,350.)*.9+pow(g,14.)*.22); gl_FragColor=vec4(c,1.); }` })); G.sky.renderOrder = -1; s.add(G.sky);
-  buildWorld(s); buildCockpit(s, G.low); buildHome();
+  buildWorld(s); buildCockpit(s, G.low); buildDrive(); buildHome();
   G.sky.material.uniforms.n.value = W.noise;
   G.beacon = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 9, 28, 1, true), new THREE.MeshBasicMaterial({ map: canvasTex(4, 64, x => { const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.6)'); x.fillStyle = g; x.fillRect(0, 0, 4, 64); }), color: 0xffb31e, defines: { NOGRADE: 1 }, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false })); G.beacon.geometry.translate(0, 4.5, 0); G.beacon.visible = false; s.add(G.beacon);
   const sh = new THREE.Shape(); sh.moveTo(-1.1, -.9); sh.lineTo(0, .5); sh.lineTo(1.1, -.9); sh.lineTo(1.1, 0); sh.lineTo(0, 1.4); sh.lineTo(-1.1, 0); G.chev = new THREE.InstancedMesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x35e0a0, defines: { NOGRADE: 1 }, transparent: true, opacity: .8, depthWrite: false }), 16); G.chev.frustumCulled = false; s.add(G.chev);
   G.stopBar = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff2a1c, defines: { NOGRADE: 1 }, transparent: true, opacity: .85, depthWrite: false })); G.stopBar.visible = false; s.add(G.stopBar);
   const rp = []; for (let i = 0; i < (G.low ? 260 : 600); i++) { const a = rand(TAU), d = rand(3.2, 22), y = rand(12); rp.push(Math.cos(a) * d, y, Math.sin(a) * d, Math.cos(a) * d, y + .5, Math.sin(a) * d); } const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); G.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xe6f2fa, transparent: true, opacity: .6 })); G.rain.frustumCulled = false; s.add(G.rain);
-  placeCar({ x: 60, z: -240, dir: 0 }); initActors(G.low); resetActors(); initUI(); resize(); addEventListener('resize', resize); showMode(); requestAnimationFrame(loop);
+  placeCar({ x: 60, z: -240, dir: 0 }); initActors(G.low); resetActors(); initDrive(); initUI(); resize(); addEventListener('resize', resize); showMode(); requestAnimationFrame(loop);
 }

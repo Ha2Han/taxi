@@ -1,5 +1,5 @@
 // 운전석: 대시보드, 핸들과 손, 미터기, 내비, 룸미러
-const EYE = new THREE.Vector3(-.37, 1.24, .12);
+const EYE = new THREE.Vector3(-.37, 1.3, .14);
 const C = {};
 function buildCockpit(scene, low) {
   const g = C.g = new THREE.Group(); scene.add(g);
@@ -12,7 +12,7 @@ function buildCockpit(scene, low) {
   b.box(.34, .3, .5, trim, .06, .62, -.38); for (const x of [-.62, .3, .62]) { b.cyl(.065, .02, 0x2b2521, x, .8, -.548, Math.PI / 2); b.cyl(.045, .03, cream, x, .8, -.546, Math.PI / 2); }
   // 앞유리 기둥, 지붕, 문
   for (const s of [-1, 1]) { b.box(.035, 1.05, .05, cream, s * .84, 1.27, -.62, 0, .78); b.box(.06, .5, 2.6, dash, s * .86, .72, .5); b.box(.07, .04, 2.6, trim, s * .85, .98, .5); b.box(.06, .62, .1, cream, s * .8, 1.3, .62); b.box(.07, .75, .1, cream, s * .72, 1.26, 1.75, 0, -.7); }
-  b.box(1.6, .05, 2.1, cream, 0, 1.63, .72); b.box(1.6, .07, .1, cream, 0, 1.6, -.36);
+  b.box(1.6, .05, 2.1, cream, 0, 1.75, .72); b.box(1.6, .07, .1, cream, 0, 1.72, -.36);
   // 뒷좌석
   b.box(1.4, .2, .55, 0x2e2c2a, 0, .5, 1.25); b.box(1.4, .62, .16, 0x383633, 0, .82, 1.62, 0, .15); for (const x of [-.4, .4]) b.box(.3, .16, .1, 0x2e2c2a, x, 1.18, 1.68);
   b.box(.5, .7, .14, 0x2e2c2a, .4, .8, .62, 0, .1);
@@ -20,13 +20,13 @@ function buildCockpit(scene, low) {
   // 보닛
   const h = new Builder(true); h.add(extr([[-2.35, .5], [-1.2, .5], [-1.2, .9], [-2.2, .78]], 1.66, .1), 0xffffff); C.hoodMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: 0x6a6a66 }); C.hood = new THREE.Mesh(h.build(), C.hoodMat); g.add(C.hood);
   // 핸들과 손
-  const w = C.wheel = new THREE.Group(); w.position.set(-.37, .9, -.4); w.rotation.x = -.42; inner.add(w); const spin = C.spin = new THREE.Group(); w.add(spin);
+  const w = C.wheel = new THREE.Group(); w.position.set(-.37, .83, -.4); w.rotation.x = -.42; inner.add(w); const spin = C.spin = new THREE.Group(); w.add(spin);
   const wb = new Builder(true); wb.add(UNIT.torus, 0xffffff, 0, 0, 0, .37, .37, .5); C.rimMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x1b1c1d }); spin.add(new THREE.Mesh(wb.build(), C.rimMat));
   const hb = new Builder(true); hb.box(.3, .035, .02, 0x2b2d2e, 0, 0, 0); hb.box(.035, .17, .02, 0x2b2d2e, 0, -.09, 0); hb.cyl(.06, .035, 0x36393a, 0, 0, .005, Math.PI / 2);
   for (const s of [-1, 1]) { hb.sph(.04, .055, .045, 0x1a1b1c, s * .185, .03, .025); hb.sph(.018, .036, .02, 0x1a1b1c, s * .15, .06, .035); for (let f = 0; f < 4; f++) hb.sph(.013, .014, .036, 0x222425, s * (.2 - Math.abs(f - 1.5) * .003), .062 - f * .024, -.012); hb.cyl(.045, .2, 0x3a4038, s * .2, -.07, .08, .85, 0, s * -.12); }
   spin.add(new THREE.Mesh(hb.build(), mat));
   // 계기판
-  C.gauge = canvasTex(256, 96, () => {}); const gm = new THREE.Mesh(new THREE.PlaneGeometry(.36, .135), new THREE.MeshBasicMaterial({ map: C.gauge, transparent: true, defines: { NOGRADE: 1 } })); gm.position.set(-.37, .995, -.632); gm.rotation.x = -.25; inner.add(gm);
+  C.gauge = canvasTex(512, 160, () => {}); const gm = new THREE.Mesh(new THREE.PlaneGeometry(.44, .1375), new THREE.MeshBasicMaterial({ map: C.gauge, transparent: true, defines: { NOGRADE: 1 } })); gm.position.set(-.37, 1.0, -.628); gm.rotation.x = -.25; inner.add(gm);
   // 미터기
   const box = new Builder(); box.box(.34, .15, .1, 0x23211f, 0, 0, 0); box.box(.05, .08, .05, 0x23211f, 0, -.1, 0);
   const mt = new THREE.Group(); mt.position.set(.5, 1.03, -.72); mt.rotation.y = -.5; mt.scale.setScalar(.8); mt.add(new THREE.Mesh(box.build(), mat)); inner.add(mt);
@@ -60,7 +60,7 @@ function dressCockpit(S) {
 }
 let meterKey = '';
 function drawMeter(fare, on, kmh, limit, gear, t) {
-  const horse = on ? Math.floor(t * clamp(kmh / 12, 1, 8)) % 2 : 0, key = [Math.floor(fare), on, horse, Math.floor(kmh), limit, gear].join();
+  const horse = on ? Math.floor(t * clamp(kmh / 12, 1, 8)) % 2 : 0, key = [Math.floor(fare), on, horse, Math.floor(kmh), limit, gear, Math.round(D.rpm * 40), sigLit(-1), sigLit(1), D.cruise].join();
   if (key === meterKey) return; meterKey = key;
   let x = C.meter.ctx; x.fillStyle = '#14110f'; x.fillRect(0, 0, 256, 112); x.textBaseline = 'middle';
   if (on) {
@@ -69,8 +69,13 @@ function drawMeter(fare, on, kmh, limit, gear, t) {
     for (const [q, l] of horse ? [[14, -7], [22, 5], [34, -5], [42, 7]] : [[18, 4], [22, -4], [36, 4], [40, -4]]) { x.beginPath(); x.moveTo(q, 26); x.lineTo(q + 4, 26); x.lineTo(q + 4 + l, 38); x.lineTo(q + l, 38); x.fill(); }
   } else { x.fillStyle = '#ff3b30'; x.font = '70px ' + FONT; x.textAlign = 'center'; x.fillText('빈차', 128, 60); }
   C.meter.needsUpdate = true;
-  x = C.gauge.ctx; x.clearRect(0, 0, 256, 96); x.fillStyle = '#1b1714'; rrect(x, 0, 0, 256, 96, 22); x.fill();
-  x.textAlign = 'center'; x.font = '62px ' + FONT; x.fillStyle = kmh > limit + 3 ? '#ff5b3a' : '#fff4dd'; x.fillText(Math.floor(kmh), 112, 52); x.font = '20px ' + FONT; x.fillStyle = '#c9b99d'; x.fillText('km/h', 182, 66); x.fillStyle = '#ffb14a'; x.font = '30px ' + FONT; x.fillText(gear, 226, 34);
+  x = C.gauge.ctx; x.clearRect(0, 0, 512, 160); x.fillStyle = '#121415'; rrect(x, 0, 0, 512, 160, 26); x.fill(); x.textAlign = 'center';
+  const dial = (cx, f, n, red, lb) => { // 바늘 계기: f 0~1
+    x.lineWidth = 3; x.strokeStyle = '#d8dcd6'; for (let i = 0; i <= n; i++) { const a = Math.PI * (.8 + 1.4 * i / n), c = Math.cos(a), s = Math.sin(a); x.strokeStyle = i / n > red ? '#ff5b3a' : '#d8dcd6'; x.beginPath(); x.moveTo(cx + c * 66, 88 + s * 66); x.lineTo(cx + c * 54, 88 + s * 54); x.stroke(); }
+    const a = Math.PI * (.8 + 1.4 * clamp(f, 0, 1)); x.strokeStyle = '#ff6a35'; x.lineWidth = 6; x.beginPath(); x.moveTo(cx, 88); x.lineTo(cx + Math.cos(a) * 58, 88 + Math.sin(a) * 58); x.stroke(); x.fillStyle = '#3a3e40'; x.beginPath(); x.arc(cx, 88, 11, 0, 7); x.fill(); x.fillStyle = '#aab0ab'; x.font = '20px ' + FONT; x.fillText(lb, cx, 134); };
+  dial(84, D.rpm, 8, .8, 'rpm'); dial(428, kmh / 140, 14, 1.1, 'km/h');
+  x.fillStyle = kmh > limit + 3 ? '#ff5b3a' : '#fff4dd'; x.font = '66px ' + FONT; x.fillText(Math.floor(kmh), 256, 54); x.font = '28px ' + FONT; x.fillStyle = D.cruise ? '#5dff9a' : '#ffb14a'; x.fillText(D.cruise ? `정속 ${D.cruise}` : gear, 256, 104);
+  for (const s of [-1, 1]) { x.fillStyle = sigLit(s) ? '#4dff7c' : '#2a3230'; x.beginPath(); x.moveTo(256 + s * 92, 30); x.lineTo(256 + s * 66, 12); x.lineTo(256 + s * 66, 48); x.fill(); }
   C.gauge.needsUpdate = true;
 }
 
